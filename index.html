@@ -30,7 +30,7 @@ a{color:var(--blue2);text-decoration:none}
 .fx .g2{width:520px;height:520px;background:radial-gradient(circle,#1a3cff 0%,transparent 65%);bottom:-260px;right:-160px;opacity:.35;animation:float2 22s ease-in-out infinite}
 .fx .g3{width:380px;height:380px;background:radial-gradient(circle,#f0ebe3 0%,transparent 70%);top:40%;left:55%;opacity:.04}
 .fx .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(ellipse at 30% 0%,#000 0%,transparent 70%);-webkit-mask-image:radial-gradient(ellipse at 30% 0%,#000 0%,transparent 70%)}
-.fx .mouse{position:absolute;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(0,82,255,.09),transparent 60%);transform:translate(-50%,-50%);transition:left .25s ease-out,top .25s ease-out}
+.fx .mouse{position:absolute;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(0,82,255,.05),transparent 60%);transform:translate(-50%,-50%);transition:left .25s ease-out,top .25s ease-out}
 @keyframes float1{50%{transform:translate(120px,80px) scale(1.1)}}
 @keyframes float2{50%{transform:translate(-100px,-60px) scale(1.15)}}
 #login,#pending,#app{position:relative;z-index:1}
@@ -100,7 +100,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px;font-wei
 
 /* ===== tarjetas con foco de luz ===== */
 .card{position:relative;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:18px;backdrop-filter:blur(12px);overflow:hidden;transition:border-color .2s,transform .2s,box-shadow .2s}
-.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(420px circle at var(--mx,-500px) var(--my,-500px),rgba(0,82,255,.13),transparent 40%);opacity:0;transition:opacity .3s}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(240px circle at var(--mx,-500px) var(--my,-500px),rgba(0,82,255,.07),transparent 40%);opacity:0;transition:opacity .3s}
 .card:hover::before{opacity:1}
 .card.click{cursor:pointer}
 .card.click:hover{border-color:rgba(0,82,255,.45);transform:translateY(-2px);box-shadow:0 18px 50px -20px var(--blueGlow)}
