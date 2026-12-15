@@ -281,15 +281,29 @@ tr:last-child td{border-bottom:0}
     <h1>Bienvenido a Replay</h1>
     <p id="loginMsg">Entra con tu cuenta para continuar</p>
     <div class="card" style="text-align:left;padding:22px">
-      <label style="margin-top:0">Correo</label>
-      <input id="lEmail" type="email" autocomplete="email" placeholder="tu@correo.com">
-      <label>Contraseña</label>
-      <input id="lPass" type="password" autocomplete="current-password" placeholder="••••••••">
-      <button class="btn" style="width:100%;margin-top:18px;justify-content:center" id="bLogin">Entrar</button>
-      <button class="btn ghost" style="width:100%;margin-top:8px;justify-content:center" id="bSignup">Crear cuenta</button>
-      <p class="small" id="lErr" style="margin:12px 0 0;color:#ff8b8b"></p>
+      <div id="loginBox">
+        <label style="margin-top:0">Nombre</label>
+        <input id="lNom" autocomplete="username" placeholder="Tu nombre">
+        <label>Clave</label>
+        <input id="lPass" type="password" autocomplete="current-password" placeholder="••••••••">
+        <button class="btn" style="width:100%;margin-top:18px;justify-content:center" id="bLogin">Entrar</button>
+        <p class="small" id="lErr" style="margin:12px 0 0;color:#ff8b8b"></p>
+        <p class="small" style="margin:10px 0 0">¿No tienes cuenta? Pídesela a Replay.</p>
+      </div>
+      <div id="setupBox" class="hide">
+        <label style="margin-top:0">Código de alta</label>
+        <input id="sCod" placeholder="XXXX-XXXX" style="font-family:ui-monospace,monospace;text-transform:uppercase">
+        <label>Tu nombre (con él entrarás)</label>
+        <input id="sNom" autocomplete="username" placeholder="Ej: Bryan">
+        <label>Elige tu clave</label>
+        <input id="sPass" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres">
+        <label>Repite la clave</label>
+        <input id="sPass2" type="password" autocomplete="new-password">
+        <button class="btn" style="width:100%;margin-top:18px;justify-content:center" id="bSetup">Crear mi cuenta de socio</button>
+        <p class="small" id="sErr" style="margin:12px 0 0;color:#ff8b8b"></p>
+      </div>
     </div>
-    <div class="demo-links">Ver demo: <a href="?demo=equipo">como equipo</a>·<a href="?demo=cliente">como cliente</a></div>
+    <div class="demo-links">Ver demo: <a href="?demo=equipo">socio</a>·<a href="?demo=trabajador">trabajador</a>·<a href="?demo=cliente">cliente</a></div>
   </div>
 </section>
 
@@ -386,6 +400,9 @@ function modal(html, onMount){
 function pagina(html){ $('#main').innerHTML=`<div class="page">${html}</div>`; window.scrollTo({top:0}); }
 
 /* ================= claves de acceso ================= */
+const DOMINIO = 'usuarios.replay-crm.app';
+const slugNombre = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'');
+const ROLES = { socio:'Socio', trabajador:'Trabajador', cliente:'Cliente' };
 function genClave(){
   const a='abcdefghjkmnpqrstuvwxyz', A='ABCDEFGHJKLMNPQRSTUVWXYZ', n='23456789';
   const r=s=>s[crypto.getRandomValues(new Uint32Array(1))[0]%s.length];
@@ -393,71 +410,97 @@ function genClave(){
 }
 async function accesos(accion, datos){
   if(DEMO){ await new Promise(r=>setTimeout(r,300));
-    if(accion==='crear'){ await sb.from('invitaciones').upsert({ email:datos.email, rol:datos.rol, cliente_id:datos.cliente_id||null, nombre:datos.nombre||null });
-      const { data:ya } = await sb.from('perfiles').select('*').eq('email', datos.email);
-      if(!ya.length) await sb.from('perfiles').insert({ email:datos.email, nombre:datos.nombre||null, rol:datos.rol, cliente_id:datos.cliente_id||null, created_at:'9' }); }
-    if(accion==='quitar'){ await sb.from('invitaciones').delete().eq('email', datos.email); await sb.from('perfiles').delete().eq('email', datos.email); }
+    if(accion==='crear'){ const u=slugNombre(datos.nombre); const { data:ya } = await sb.from('perfiles').select('*').eq('usuario', u);
+      if(ya.length){ toast(`Error: ya existe alguien con el nombre "${datos.nombre}"`); return false; }
+      await sb.from('perfiles').insert({ usuario:u, nombre:datos.nombre, rol:datos.rol, cliente_id:datos.cliente_id||null, created_at:'9' }); }
+    if(accion==='quitar') await sb.from('perfiles').delete().eq('id', datos.id);
     return true; }
   const { data, error } = await sb.functions.invoke('accesos', { body:{ accion, ...datos } });
   if(error){ let m=error.message; try{ m=(await error.context.json()).error||m; }catch{} toast('Error: '+m); return false; }
   if(data?.error){ toast('Error: '+data.error); return false; }
-  return true;
+  return data||true;
 }
 function campoClave(id, valor=genClave()){
   return `<div class="row" style="flex-wrap:nowrap"><input id="${id}" value="${esc(valor)}" style="flex:1;font-family:ui-monospace,monospace">
     <button class="btn ghost sm" type="button" data-gen="${id}" title="Generar otra">${I.spark.replace('<svg','<svg width="14"')}</button></div>`;
 }
 function enlazarGen(raiz){ raiz.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{ raiz.querySelector('#'+b.dataset.gen).value=genClave(); }); }
-function mostrarAcceso({ nombre, email, password, titulo='Acceso creado' }){
+function mostrarAcceso({ nombre, password, rol='cliente', titulo='Acceso creado' }){
   const web = location.href.split('?')[0].split('#')[0];
-  const msg = `Hola ${nombre||''}! Ya tienes acceso a tu panel de Replay 🎬\n\nEntra aquí: ${web}\nCorreo: ${email}\nClave: ${password}\n\nAhí verás tus vídeos editados y podrás pedirnos cambios en el segundo exacto.`;
+  const intro = rol==='cliente' ? 'Ya tienes acceso a tu panel de Replay 🎬' : 'Ya tienes tu cuenta en el CRM de Replay 🚀';
+  const msg = `Hola ${nombre}! ${intro}\n\nEntra aquí: ${web}\nNombre: ${nombre}\nClave: ${password}${rol==='cliente'?'\n\nAhí verás tus vídeos editados y podrás pedirnos cambios en el segundo exacto.':''}`;
   modal(`<h3>${titulo} ✅</h3><p class="small">Guarda o envía estos datos ahora: por seguridad la clave no se vuelve a mostrar.</p>
     <div class="card" style="margin-top:14px;padding:14px;font-size:13px;line-height:1.9">
       <div><span class="small">Web</span><br><b>${esc(web)}</b></div>
-      <div><span class="small">Correo</span><br><b>${esc(email)}</b></div>
+      <div><span class="small">Nombre para entrar</span><br><b>${esc(nombre)}</b> <span class="pill">${ROLES[rol]}</span></div>
       <div><span class="small">Clave</span><br><b style="font-family:ui-monospace,monospace;font-size:15px;color:var(--blue2)">${esc(password)}</b></div>
     </div>
     <div class="acts"><div></div><div class="row"><button class="btn ghost" id="mX">Cerrar</button><button class="btn" id="mCopy">${I.copy} Copiar mensaje para enviar</button></div></div>`,
   (ov,cerrar)=>{ ov.querySelector('#mX').onclick=cerrar;
-    ov.querySelector('#mCopy').onclick=async()=>{ await navigator.clipboard.writeText(msg); toast('Mensaje copiado. Pégalo en WhatsApp o email'); }; });
+    ov.querySelector('#mCopy').onclick=async()=>{ await navigator.clipboard.writeText(msg); toast('Mensaje copiado. Pégalo en WhatsApp'); }; });
+}
+function nuevaClave(p){
+  modal(`<h3>Nueva clave</h3><p class="small">Para ${esc(p.nombre)}. La clave anterior deja de funcionar.</p>
+    <label>Clave nueva</label>${campoClave('nP')}
+    <div class="acts"><div></div><div class="row"><button class="btn ghost" id="nX">Cancelar</button><button class="btn" id="nOk">Cambiar clave</button></div></div>`,
+  (ov,cerrar)=>{ enlazarGen(ov); ov.querySelector('#nX').onclick=cerrar;
+    ov.querySelector('#nOk').onclick=async()=>{ const password=ov.querySelector('#nP').value.trim();
+      if(password.length<8) return toast('La clave necesita 8 caracteres o más');
+      if(!await accesos('clave',{ id:p.id, password })) return;
+      cerrar(); mostrarAcceso({ nombre:p.nombre, password, rol:p.rol, titulo:'Clave cambiada' }); }; });
+}
+async function quitarCuenta(p, recargar){
+  if(!confirm(`¿Quitar la cuenta de ${p.nombre}? Ya no podrá entrar.`)) return;
+  if(!await accesos('quitar',{ id:p.id })) return;
+  toast('Cuenta quitada'); recargar();
 }
 
 /* ================= arranque ================= */
 async function arrancar(){
   if(DEMO){ sb = demoClient(DEMO); document.body.insertAdjacentHTML('beforeend', `<div class="demo-banner">Modo demo · datos de ejemplo<a href="${location.pathname}">salir</a></div>`); }
   const { data:{ session } } = await sb.auth.getSession();
-  if(!session){ $('#login').classList.remove('hide'); return; }
+  if(!session){
+    $('#login').classList.remove('hide');
+    const { data } = await sb.functions.invoke('accesos', { body:{ accion:'estado' } }).catch(()=>({}));
+    if(data?.setup){ $('#loginBox').classList.add('hide'); $('#setupBox').classList.remove('hide'); $('#loginMsg').textContent='Primera vez: crea tu cuenta de socio'; }
+    return;
+  }
   st.user = session.user;
   const { data:perfil, error } = await sb.from('perfiles').select('*').eq('id', st.user.id).maybeSingle();
   if(error) return err(error);
   st.perfil = perfil;
-  if(!perfil || perfil.rol==='pendiente'){ $('#pending').classList.remove('hide'); return; }
+  if(!perfil){ $('#pending').classList.remove('hide'); return; }
+  st.esSocio = perfil.rol==='socio'; st.esEquipo = ['socio','trabajador'].includes(perfil.rol);
   $('#app').classList.remove('hide');
-  if(perfil.rol==='equipo'){ await cargarBase(); ir('inicio'); }
+  if(st.esEquipo){ await cargarBase(); ir('inicio'); }
   else { const { data:c } = await sb.from('clientes').select('*').eq('id', perfil.cliente_id).maybeSingle(); st.miCliente=c; irC('c_inicio'); }
 }
 $('#bLogin').onclick = async () => {
   $('#lErr').textContent='';
-  const { error } = await sb.auth.signInWithPassword({ email:$('#lEmail').value.trim(), password:$('#lPass').value });
-  if(error){ $('#lErr').textContent = error.message.includes('confirm') ? 'Antes confirma tu correo (mira tu bandeja).' : 'Correo o contraseña incorrectos.'; return; }
+  const u=slugNombre($('#lNom').value); if(!u) return $('#lErr').textContent='Escribe tu nombre.';
+  const { error } = await sb.auth.signInWithPassword({ email:`${u}@${DOMINIO}`, password:$('#lPass').value });
+  if(error){ $('#lErr').textContent='Nombre o clave incorrectos.'; return; }
   location.reload();
 };
-$('#bSignup').onclick = async () => {
-  $('#lErr').textContent='';
-  const email=$('#lEmail').value.trim(), password=$('#lPass').value;
-  if(password.length<6){ $('#lErr').textContent='La contraseña necesita 6 caracteres o más.'; return; }
-  const { data, error } = await sb.auth.signUp({ email, password, options:{ emailRedirectTo: location.href.split('#')[0] } });
-  if(error){ $('#lErr').textContent=error.message; return; }
-  if(data.session) return location.reload();
-  const r = await sb.auth.signInWithPassword({ email, password });
-  if(!r.error) return location.reload();
-  $('#lErr').style.color='var(--ok)'; $('#lErr').textContent='Cuenta creada. Ya puedes pulsar “Entrar”.';
-};
 $('#lPass').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#bLogin').click(); });
+$('#bSetup').onclick = async () => {
+  $('#sErr').textContent='';
+  const nombre=$('#sNom').value.trim(), password=$('#sPass').value, codigo=$('#sCod').value.trim();
+  if(!nombre) return $('#sErr').textContent='Escribe tu nombre.';
+  if(password.length<8) return $('#sErr').textContent='La clave necesita 8 caracteres o más.';
+  if(password!==$('#sPass2').value) return $('#sErr').textContent='Las claves no coinciden.';
+  $('#bSetup').disabled=true;
+  const { data, error } = await sb.functions.invoke('accesos', { body:{ accion:'setup', codigo, nombre, password } });
+  let m = data?.error; if(error){ try{ m=(await error.context.json()).error; }catch{ m=error.message; } }
+  if(m){ $('#sErr').textContent=m; $('#bSetup').disabled=false; return; }
+  const r = await sb.auth.signInWithPassword({ email:`${slugNombre(nombre)}@${DOMINIO}`, password });
+  if(r.error){ $('#sErr').textContent=r.error.message; return; }
+  location.reload();
+};
 
 async function cargarBase(){
   const [eq, cl] = await Promise.all([
-    sb.from('perfiles').select('*').eq('rol','equipo').order('created_at'),
+    sb.from('perfiles').select('*').in('rol',['socio','trabajador']).order('created_at'),
     sb.from('clientes').select('*').order('created_at'),
   ]);
   st.equipo = eq.data||[]; st.clientes = cl.data||[];
@@ -475,19 +518,19 @@ function menuEquipo(){
     <div class="sec">Clientes</div>
     ${n('clientes',I.users,'Todos los clientes',`<span class="count">${act.length}</span>`)}
     ${act.map(c=>`<button class="nav cli ${st.cliente===c.id?'on':''}" data-c="${c.id}"><span class="dot"></span><span>${esc(c.nombre)}</span></button>`).join('')}
-    <button class="nav cli" id="navNuevo" style="color:var(--blue2)">${I.plus.replace('<svg','<svg style="width:14px;height:14px"')}<span>Nuevo cliente</span></button>
+    ${st.esSocio?`<button class="nav cli" id="navNuevo" style="color:var(--blue2)">${I.plus.replace('<svg','<svg style="width:14px;height:14px"')}<span>Nuevo cliente</span></button>`:''}
     <div class="sec">Nuestra agencia · solo equipo</div>
     ${n('contenido',I.rocket,'Contenido de redes')}
-    ${n('nivel',I.chart,'Nivel de la agencia')}
-    <div class="sec">Ajustes</div>
-    ${n('equipo',I.gear,'Equipo y accesos')}
-    <div class="me" style="margin-top:22px"><div class="av">${ini(st.perfil)}</div><div><div class="nm">${esc(st.perfil.nombre||st.perfil.email)}</div><div class="rl">Equipo Replay</div></div><button title="Salir" onclick="salir()">${I.out.replace('<svg','<svg width="17" height="17"')}</button></div>`;
+    ${st.esSocio?n('nivel',I.chart,'Nivel de la agencia'):''}
+    ${st.esSocio?`<div class="sec">Ajustes</div>${n('equipo',I.gear,'Personas y accesos')}`:''}
+    <div class="me" style="margin-top:22px"><div class="av">${ini(st.perfil)}</div><div><div class="nm">${esc(st.perfil.nombre||st.perfil.email)}</div><div class="rl">${ROLES[st.perfil.rol]} · Replay</div></div><button title="Salir" onclick="salir()">${I.out.replace('<svg','<svg width="17" height="17"')}</button></div>`;
   $('#side').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ st.cliente=null; ir(b.dataset.v); });
   $('#side').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>abrirCliente(b.dataset.c));
-  $('#navNuevo').onclick=()=>editarCliente({});
+  $('#navNuevo')?.addEventListener('click', ()=>editarCliente({}));
 }
 function abrirCliente(id, tab='tareas'){ st.cliente=id; st.tabCliente=tab; ir('clientes'); }
 async function ir(v){
+  if(!st.esSocio && ['nivel','equipo'].includes(v)) v='inicio';
   st.vista=v; menuEquipo();
   try{
     if(v==='inicio') await vInicio();
@@ -594,7 +637,7 @@ async function vInicio(){
   const [{ data:tareas }, { data:vids }, { data:met }] = await Promise.all([
     sb.from('tareas').select('*').eq('mes', mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1))).order('created_at'),
     sb.from('videos').select('*, comentarios(id,resuelto)').order('created_at',{ascending:false}),
-    sb.from('agencia_metricas').select('*').eq('mes', mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1))).maybeSingle(),
+    st.esSocio ? sb.from('agencia_metricas').select('*').eq('mes', mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1))).maybeSingle() : Promise.resolve({data:null}),
   ]);
   const T=tareas||[], V=vids||[];
   const semana = T.filter(t=>t.semana===semHoy);
@@ -612,13 +655,14 @@ async function vInicio(){
       <div class="small" style="color:#9fb6ff">${fecha[0].toUpperCase()+fecha.slice(1)}</div>
       <h2>${saludo()}, ${esc(st.perfil.nombre||'')} 👋</h2>
       <p>Semana ${semHoy} de ${MESES[hoy.getMonth()]}. Esto es lo que tenéis entre manos.</p>
-      <div class="chips"><span class="chip"><span class="d"></span>${st.clientes.filter(c=>c.activo).length} clientes activos</span><span class="chip">${T.filter(t=>t.estado==='hecho').length}/${T.length} tareas del mes hechas</span><span class="chip">Nivel ${niv.n} · ${niv.nombre}</span></div>
+      <div class="chips"><span class="chip"><span class="d"></span>${st.clientes.filter(c=>c.activo).length} clientes activos</span><span class="chip">${T.filter(t=>t.estado==='hecho').length}/${T.length} tareas del mes hechas</span>${st.esSocio?`<span class="chip">Nivel ${niv.n} · ${niv.nombre}</span>`:''}</div>
     </div>
     <div class="grid g4" style="margin-bottom:18px">
       <div class="card kpi click" data-go="calendario"><div class="ic">${I.cal}</div><div class="v">${semana.filter(t=>t.estado==='hecho').length}<small>/${semana.length}</small></div><div class="l">Tareas de esta semana hechas</div><div class="bar"><i style="width:${pct(semana.filter(t=>t.estado==='hecho').length,semana.length)}%"></i></div></div>
       <div class="card kpi click" data-go="calendario"><div class="ic">${I.free}</div><div class="v">${T.filter(t=>t.estado==='libre').length}</div><div class="l">Tareas libres sin dueño</div></div>
       <div class="card kpi warn click" id="kV"><div class="ic">${I.video}</div><div class="v">${vCambios.length}</div><div class="l">Vídeos con cambios del cliente</div></div>
-      <div class="card kpi ok click" data-go="nivel"><div class="ic">${I.chart}</div><div class="v">${eur(fact)}</div><div class="l">Facturación de ${MESES[hoy.getMonth()]}</div></div>
+      ${st.esSocio?`<div class="card kpi ok click" data-go="nivel"><div class="ic">${I.chart}</div><div class="v">${eur(fact)}</div><div class="l">Facturación de ${MESES[hoy.getMonth()]}</div></div>`
+        :`<div class="card kpi ok click" data-go="calendario"><div class="ic">${I.check}</div><div class="v">${T.filter(t=>t.asignado===st.user.id&&t.estado==='hecho').length}</div><div class="l">Tareas que has terminado este mes</div></div>`}
     </div>
     <div class="grid g2" style="margin-bottom:18px">
       <div class="card">
@@ -635,7 +679,7 @@ async function vInicio(){
           <span class="vstate cambios">Con cambios</span></div>`; }).join('') || '<div class="small" style="padding:10px 0">Ningún cliente ha pedido cambios ✨</div>'}</div>
         <div class="blkhead" style="margin:18px 0 10px"><h3 class="blk">${I.spark} Accesos rápidos</h3></div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
-          ${[['calendario',I.cal,'Calendario','Todo por semanas'],['clientes',I.users,'Clientes','Tareas y vídeos'],['contenido',I.rocket,'Nuestras redes','Qué subimos'],['nivel',I.chart,'Nivel','Cómo vamos']].map(([v,i,a,b])=>`
+          ${[['calendario',I.cal,'Calendario','Todo por semanas'],['clientes',I.users,'Clientes','Tareas y vídeos'],['contenido',I.rocket,'Nuestras redes','Qué subimos'],st.esSocio?['nivel',I.chart,'Nivel','Cómo vamos']:['calendario',I.list,'Mis tareas','Lo que me toca']].map(([v,i,a,b])=>`
             <div class="card click" data-go="${v}" style="padding:13px"><div class="quick"><div class="ic">${i}</div><div><b>${a}</b><span>${b}</span></div></div></div>`).join('')}
         </div>
       </div>
@@ -713,12 +757,12 @@ async function vClientes(){
   const inact = st.clientes.filter(c=>!c.activo);
   pagina(`
     <div class="head"><div><div class="crumb">Clientes</div><h2 class="title">Todos los clientes</h2><div class="sub">Progreso de ${mesTxt(st.mes)}. Entra en uno para ver sus tareas, vídeos y accesos.</div></div>
-      <div class="row">${selectorMes()}<button class="btn" id="bNuevoC">${I.plus} Nuevo cliente</button></div></div>
+      <div class="row">${selectorMes()}${st.esSocio?`<button class="btn" id="bNuevoC">${I.plus} Nuevo cliente</button>`:''}</div></div>
     <div class="grid g3">${tarjetasClientes(tareas||[], vids||[])}</div>
     ${inact.length?`<h3 class="blk" style="margin:28px 0 12px;color:var(--muted)">Clientes pausados</h3><div class="grid g3" style="opacity:.55">${inact.map(c=>`<div class="card click" data-cli="${c.id}"><div class="cl-top"><div class="cl-av">${ini(c)}</div><div><h3>${esc(c.nombre)}</h3><div class="small">Pausado</div></div></div></div>`).join('')}</div>`:''}`);
   enlazarMes(()=>ir('clientes'));
   enlazarClientes();
-  $('#bNuevoC').onclick=()=>editarCliente({});
+  $('#bNuevoC')?.addEventListener('click', ()=>editarCliente({}));
 }
 function editarCliente(c){
   const nuevo=!c.id;
@@ -729,7 +773,7 @@ function editarCliente(c){
     <div class="card" style="margin-top:16px;padding:14px">
       <label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--txt);font-weight:600"><input type="checkbox" id="cAcc" style="width:auto" checked> Darle acceso al panel ahora</label>
       <div id="cAccBox">
-        <label>Correo del cliente</label><input id="cE" type="email" placeholder="correo@cliente.com">
+        <label>Nombre con el que entrará</label><input id="cE" placeholder="Ej: Laura">
         <label>Clave de acceso</label>${campoClave('cP')}
         <p class="small" style="margin:8px 0 0">Al guardar te enseño los datos listos para enviárselos.</p>
       </div>
@@ -738,28 +782,28 @@ function editarCliente(c){
   (ov,cerrar)=>{
     const g=s=>ov.querySelector(s);
     g('#cX').onclick=cerrar;
-    if(nuevo){ enlazarGen(ov); g('#cAcc').onchange=e=>g('#cAccBox').classList.toggle('hide',!e.target.checked); }
+    if(nuevo){ enlazarGen(ov); g('#cN').oninput=e=>{ if(!g('#cE').dataset.tocado) g('#cE').value=e.target.value; }; g('#cE').oninput=e=>e.target.dataset.tocado=1; g('#cAcc').onchange=e=>g('#cAccBox').classList.toggle('hide',!e.target.checked); }
     g('#cOk').onclick=async()=>{
       const fila={nombre:g('#cN').value.trim(), descripcion:g('#cD').value.trim()||null};
       if(!fila.nombre) return toast('Pon un nombre');
       if(!nuevo){ fila.activo=g('#cA').checked; const r=await sb.from('clientes').update(fila).eq('id',c.id); if(r.error) return err(r.error); cerrar(); await cargarBase(); toast('Cliente guardado'); return ir('clientes'); }
-      const conAcc=g('#cAcc').checked, email=g('#cE').value.trim().toLowerCase(), password=g('#cP').value.trim();
-      if(conAcc && !email.includes('@')) return toast('Pon el correo del cliente o desmarca el acceso');
+      const conAcc=g('#cAcc').checked, nomAcc=g('#cE').value.trim(), password=g('#cP').value.trim();
+      if(conAcc && !nomAcc) return toast('Pon el nombre con el que entrará o desmarca el acceso');
       if(conAcc && password.length<8) return toast('La clave necesita 8 caracteres o más');
       g('#cOk').disabled=true; g('#cOk').textContent='Creando…';
       const r = await sb.from('clientes').insert(fila).select().single();
       if(r.error){ g('#cOk').disabled=false; g('#cOk').textContent='Crear cliente'; return err(r.error); }
       let okAcc=false;
-      if(conAcc) okAcc = await accesos('crear', { email, password, rol:'cliente', cliente_id:r.data.id, nombre:fila.nombre });
+      if(conAcc) okAcc = await accesos('crear', { nombre:nomAcc, password, rol:'cliente', cliente_id:r.data.id });
       cerrar(); await cargarBase(); st.cliente=r.data.id; st.tabCliente= conAcc ? 'acceso' : 'tareas'; await ir('clientes');
-      if(okAcc) mostrarAcceso({ nombre:fila.nombre, email, password, titulo:`${fila.nombre} creado` }); else toast('Cliente creado');
+      if(okAcc) mostrarAcceso({ nombre:nomAcc, password, rol:'cliente', titulo:`${fila.nombre} creado` }); else toast('Cliente creado');
     };
     g('#cDel')?.addEventListener('click', async()=>{
       if(prompt(`Esto borra a ${c.nombre} con todas sus tareas, vídeos y comentarios. No se puede deshacer.\n\nEscribe BORRAR para confirmar:`)!=='BORRAR') return;
       const { data:vs } = await sb.from('videos').select('storage_path').eq('cliente_id',c.id);
       if(vs?.length && !DEMO) await sb.storage.from('videos').remove(vs.map(v=>v.storage_path));
-      const { data:inv } = await sb.from('invitaciones').select('email').eq('cliente_id',c.id);
-      for(const i of inv||[]) await accesos('quitar',{ email:i.email });
+      const { data:cuentas } = await sb.from('perfiles').select('id').eq('cliente_id',c.id);
+      for(const p of cuentas||[]) await accesos('quitar',{ id:p.id });
       const r=await sb.from('clientes').delete().eq('id',c.id); if(r.error) return err(r.error);
       cerrar(); st.cliente=null; await cargarBase(); toast('Cliente borrado'); ir('clientes');
     });
@@ -783,17 +827,17 @@ async function vClienteDetalle(){
       <div class="row">
         <div class="chip">${h}/${T.length} tareas hechas</div>
         <div class="chip">${(vs||[]).filter(v=>v.estado==='cambios').length} vídeos con cambios</div>
-        <button class="btn ghost" id="bEditC">${I.edit} Editar</button>
+        ${st.esSocio?`<button class="btn ghost" id="bEditC">${I.edit} Editar</button>`:''}
       </div>
     </div>
-    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['videos',I.video,'Vídeos y revisiones'],['acceso',I.key,'Acceso del cliente']].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
+    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['videos',I.video,'Vídeos y revisiones'],...(st.esSocio?[['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
     <div id="cBody"></div>`);
   $('#bVolver').onclick=e=>{ e.preventDefault(); st.cliente=null; ir('clientes'); };
-  $('#bEditC').onclick=()=>editarCliente(c);
+  $('#bEditC')?.addEventListener('click', ()=>editarCliente(c));
   $('#main').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ st.tabCliente=b.dataset.t; ir('clientes'); });
   if(st.tabCliente==='tareas') await tabTareas({ambito:'cliente', cliente_id:c.id}, '#cBody', ()=>ir('clientes'));
   else if(st.tabCliente==='videos') await tabVideos(c);
-  else await tabAcceso(c);
+  else if(st.esSocio) await tabAcceso(c);
 }
 async function tabTareas(filtro, dentro, recargar){
   let q = sb.from('tareas').select('*').eq('mes', mesISO(st.mes)).order('created_at');
@@ -864,7 +908,7 @@ async function subirConProgreso(path, file, onP){
   });
 }
 async function abrirRevision(v){
-  const equipo = st.perfil.rol==='equipo';
+  const equipo = st.esEquipo;
   const { data:url, error } = await sb.storage.from('videos').createSignedUrl(v.storage_path, 60*60*6);
   if(error) return err(error);
   const vuelta = equipo ? ()=>{ st.tabCliente='videos'; ir('clientes'); } : ()=>irC('c_videos');
@@ -924,19 +968,18 @@ async function abrirRevision(v){
   }
 }
 async function tabAcceso(c){
-  const [{ data:inv }, { data:usu }] = await Promise.all([ sb.from('invitaciones').select('*').eq('cliente_id', c.id), sb.from('perfiles').select('*').eq('cliente_id', c.id) ]);
+  const { data:usu } = await sb.from('perfiles').select('*').eq('cliente_id', c.id).order('created_at');
   $('#cBody').innerHTML = `
     <div class="grid g2">
       <div class="card">
         <h3 class="blk">${I.key} Accesos de ${esc(c.nombre)}</h3>
-        <div class="list" style="margin:8px 0 6px">${(inv||[]).map(i=>{ const u=(usu||[]).find(p=>p.email?.toLowerCase()===i.email.toLowerCase());
-          return `<div class="li"><div class="cl-av" style="width:34px;height:34px;font-size:13px">${esc(i.email[0].toUpperCase())}</div>
-            <div class="tt"><b>${esc(i.email)}</b><span>${u?'✅ Cuenta activa':'⏳ Pendiente de crear cuenta'}</span></div>
-            <button class="btn ghost sm" data-clave="${esc(i.email)}">${I.key.replace('<svg','<svg width="13"')} Nueva clave</button>
-            <button class="btn danger sm" data-del="${esc(i.email)}">Quitar</button></div>`;}).join('') || '<div class="small" style="padding:8px 0">Nadie tiene acceso todavía.</div>'}</div>
+        <div class="list" style="margin:8px 0 6px">${(usu||[]).map(p=>`<div class="li"><div class="cl-av" style="width:34px;height:34px;font-size:13px">${ini(p)}</div>
+            <div class="tt"><b>${esc(p.nombre)}</b><span>Entra con el nombre “${esc(p.nombre)}”</span></div>
+            <button class="btn ghost sm" data-clave="${p.id}">${I.key.replace('<svg','<svg width="13"')} Nueva clave</button>
+            <button class="btn danger sm" data-del="${p.id}">Quitar</button></div>`).join('') || '<div class="small" style="padding:8px 0">Nadie tiene acceso todavía.</div>'}</div>
         <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:4px">
-          <label>Correo</label><input id="aE" type="email" placeholder="correo@cliente.com">
-          <label>Clave de acceso</label>${campoClave('aP')}
+          <label>Nombre para entrar</label><input id="aN" value="${(usu||[]).length?'':esc(c.nombre)}" placeholder="Ej: Laura">
+          <label>Clave</label>${campoClave('aP')}
           <button class="btn" id="aOk" style="margin-top:12px">${I.plus} Crear acceso</button>
         </div>
       </div>
@@ -951,27 +994,14 @@ async function tabAcceso(c){
       </div>
     </div>`;
   enlazarGen($('#cBody'));
-  $('#aOk').onclick=async()=>{ const email=$('#aE').value.trim().toLowerCase(), password=$('#aP').value.trim();
-    if(!email.includes('@')) return toast('Correo no válido');
+  $('#aOk').onclick=async()=>{ const nombre=$('#aN').value.trim(), password=$('#aP').value.trim();
+    if(!nombre) return toast('Pon el nombre con el que entrará');
     if(password.length<8) return toast('La clave necesita 8 caracteres o más');
     $('#aOk').disabled=true;
-    if(!await accesos('crear',{ email, password, rol:'cliente', cliente_id:c.id, nombre:c.nombre })){ $('#aOk').disabled=false; return; }
-    await ir('clientes'); mostrarAcceso({ nombre:c.nombre, email, password }); };
-  $('#cBody').querySelectorAll('[data-clave]').forEach(b=>b.onclick=()=>nuevaClave(b.dataset.clave, c.nombre));
-  $('#cBody').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-    if(!confirm(`¿Quitar el acceso a ${b.dataset.del}? Su cuenta se borra y ya no podrá entrar.`)) return;
-    if(!await accesos('quitar',{ email:b.dataset.del })) return;
-    toast('Acceso quitado'); ir('clientes'); });
-}
-function nuevaClave(email, nombre){
-  modal(`<h3>Nueva clave</h3><p class="small">Para ${esc(email)}. La clave anterior deja de funcionar.</p>
-    <label>Clave nueva</label>${campoClave('nP')}
-    <div class="acts"><div></div><div class="row"><button class="btn ghost" id="nX">Cancelar</button><button class="btn" id="nOk">Cambiar clave</button></div></div>`,
-  (ov,cerrar)=>{ enlazarGen(ov); ov.querySelector('#nX').onclick=cerrar;
-    ov.querySelector('#nOk').onclick=async()=>{ const password=ov.querySelector('#nP').value.trim();
-      if(password.length<8) return toast('La clave necesita 8 caracteres o más');
-      if(!await accesos('clave',{ email, password })) return;
-      cerrar(); mostrarAcceso({ nombre, email, password, titulo:'Clave cambiada' }); }; });
+    if(!await accesos('crear',{ nombre, password, rol:'cliente', cliente_id:c.id })){ $('#aOk').disabled=false; return; }
+    await ir('clientes'); mostrarAcceso({ nombre, password, rol:'cliente' }); };
+  $('#cBody').querySelectorAll('[data-clave]').forEach(b=>b.onclick=()=>nuevaClave(usu.find(p=>p.id===b.dataset.clave)));
+  $('#cBody').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>quitarCuenta(usu.find(p=>p.id===b.dataset.del), ()=>ir('clientes')));
 }
 
 /* ================= NUESTRA AGENCIA ================= */
@@ -1030,49 +1060,48 @@ async function vNivel(){
 
 /* ================= EQUIPO ================= */
 async function vEquipo(){
-  const [{ data:todos }, { data:inv }] = await Promise.all([ sb.from('perfiles').select('*').order('created_at'), sb.from('invitaciones').select('*').eq('rol','equipo') ]);
-  const pend = (todos||[]).filter(p=>p.rol==='pendiente');
-  const sinCuenta = (inv||[]).filter(i=>!st.equipo.some(p=>p.email?.toLowerCase()===i.email.toLowerCase()));
+  const { data:todos } = await sb.from('perfiles').select('*').order('created_at');
+  const T=todos||[];
+  const fila = p => `<div class="li"><div class="me" style="padding:0;border:0;background:none;margin:0"><div class="av">${ini(p)}</div></div>
+    <div class="tt"><b>${esc(p.nombre)}${p.id===st.user.id?' <span class="small">· tú</span>':''}</b><span>${p.rol==='cliente'?'Cliente de '+esc(st.clientes.find(c=>c.id===p.cliente_id)?.nombre||'—'):ROLES[p.rol]}</span></div>
+    ${p.id===st.user.id?`<button class="btn ghost sm" id="miClave">${I.key.replace('<svg','<svg width="13"')} Mi clave</button>`
+      :`<button class="btn ghost sm" data-clave="${p.id}">${I.key.replace('<svg','<svg width="13"')} Nueva clave</button><button class="btn danger sm" data-del="${p.id}">Quitar</button>`}</div>`;
+  const grupo = (rol, titulo, txt) => { const g=T.filter(p=>p.rol===rol); return `<div class="card"><div class="blkhead"><h3 class="blk">${titulo}</h3><span class="count pill">${g.length}</span></div>
+    <p class="small" style="margin:-6px 0 6px">${txt}</p><div class="list">${g.map(fila).join('') || '<div class="small" style="padding:8px 0">Nadie todavía.</div>'}</div></div>`; };
+  const hayMarcos = T.some(p=>/marcos/i.test(p.nombre||''));
   pagina(`
-    <div class="head"><div><div class="crumb">Ajustes</div><h2 class="title">Equipo y accesos</h2><div class="sub">Quién entra como equipo de Replay, sus claves y las cuentas que esperan acceso</div></div></div>
-    <div class="grid g2">
-      <div class="card"><h3 class="blk">${I.users} Equipo de Replay</h3>
-        <div class="list" style="margin-top:8px">${st.equipo.map(p=>`<div class="li"><div class="me" style="padding:0;border:0;background:none;margin:0"><div class="av">${ini(p)}</div></div>
-          <div class="tt"><input data-nom="${p.id}" value="${esc(p.nombre||'')}" style="padding:7px 10px"><span>${esc(p.email)}${p.id===st.user.id?' · tú':''}</span></div>
-          ${p.id===st.user.id?`<button class="btn ghost sm" id="miClave">${I.key.replace('<svg','<svg width="13"')} Mi clave</button>`
-            :`<button class="btn ghost sm" data-clave="${esc(p.email)}" data-n="${esc(p.nombre||'')}">${I.key.replace('<svg','<svg width="13"')} Nueva clave</button><button class="btn danger sm" data-del="${esc(p.email)}">Quitar</button>`}</div>`).join('')}
-          ${sinCuenta.map(i=>`<div class="li"><div class="cl-av" style="width:32px;height:32px;font-size:12px">${esc((i.nombre||i.email)[0].toUpperCase())}</div><div class="tt"><b>${esc(i.nombre||i.email)}</b><span>${esc(i.email)} · ⏳ aún no ha entrado</span></div></div>`).join('')}</div>
-        <button class="btn ghost sm" id="eGuardar" style="margin-top:12px">Guardar nombres</button></div>
-      <div class="card"><h3 class="blk">${I.plus} Añadir a alguien del equipo</h3>
-        <p class="small" style="margin:8px 0 4px">Se crea su cuenta al momento con esta clave. Verá todo el CRM.</p>
-        <div class="two"><div><label>Nombre</label><input id="eNom" value="${st.equipo.some(p=>/marcos/i.test(p.nombre||''))?'':'Marcos'}" placeholder="Nombre"></div><div><label>Correo</label><input id="eMail" type="email" placeholder="correo"></div></div>
-        <label>Clave de acceso</label>${campoClave('eP')}
-        <button class="btn" id="eOk" style="margin-top:12px">${I.plus} Crear cuenta de equipo</button></div>
+    <div class="head"><div><div class="crumb">Ajustes · solo socios</div><h2 class="title">Personas y accesos</h2><div class="sub">Tú creas las cuentas: nombre, tipo de persona y clave. Nadie puede registrarse solo.</div></div></div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 class="blk">${I.plus} Crear una cuenta</h3>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end">
+        <div><label>Nombre (con él entrará)</label><input id="pNom" value="${hayMarcos?'':'Marcos'}" placeholder="Ej: Marcos"></div>
+        <div><label>Tipo de persona</label><select id="pRol"><option value="socio" ${hayMarcos?'':'selected'}>Socio · ve y edita todo</option><option value="trabajador">Trabajador · tareas y vídeos</option><option value="cliente">Cliente · solo su panel</option></select></div>
+        <div id="pCliBox" class="hide"><label>¿De qué cliente?</label><select id="pCli">${st.clientes.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>
+        <div><label>Clave</label>${campoClave('pP')}</div>
+      </div>
+      <button class="btn" id="pOk" style="margin-top:14px">${I.plus} Crear cuenta</button>
     </div>
-    ${pend.length?`<div class="card" style="margin-top:14px"><h3 class="blk">${I.alert} Cuentas esperando acceso</h3><p class="small" style="margin:6px 0 0">Gente que se ha registrado sola en la web. Decide qué puede ver.</p><table style="margin-top:8px">${pend.map(p=>`<tr><td>${esc(p.email)}</td><td style="width:360px"><div class="row">
-      <select data-pend="${p.id}" style="flex:1"><option value="">Elegir…</option><option value="equipo">Equipo Replay</option>${st.clientes.map(c=>`<option value="c:${c.id}">Cliente: ${esc(c.nombre)}</option>`).join('')}</select>
-      <button class="btn sm" data-ok="${p.id}" data-mail="${esc(p.email)}">Dar acceso</button></div></td></tr>`).join('')}</table></div>`:''}`);
+    <div class="grid g3">
+      ${grupo('socio', `${I.key} Socios`, 'Ven y editan todo: dinero, clientes, cuentas.')}
+      ${grupo('trabajador', `${I.users} Trabajadores`, 'Calendario, tareas, vídeos y redes. Sin dinero ni cuentas.')}
+      ${grupo('cliente', `${I.video} Clientes`, 'Solo sus vídeos y su progreso.')}
+    </div>`);
   enlazarGen($('#main'));
-  $('#eGuardar').onclick=async()=>{ for(const i of document.querySelectorAll('[data-nom]')) await sb.from('perfiles').update({nombre:i.value.trim()}).eq('id',i.dataset.nom); await cargarBase(); menuEquipo(); toast('Nombres guardados'); };
-  $('#eOk').onclick=async()=>{ const email=$('#eMail').value.trim().toLowerCase(), nombre=$('#eNom').value.trim(), password=$('#eP').value.trim();
-    if(!nombre) return toast('Pon su nombre'); if(!email.includes('@')) return toast('Correo no válido'); if(password.length<8) return toast('La clave necesita 8 caracteres o más');
-    $('#eOk').disabled=true;
-    if(!await accesos('crear',{ email, password, rol:'equipo', nombre })){ $('#eOk').disabled=false; return; }
-    await cargarBase(); await ir('equipo'); mostrarAcceso({ nombre, email, password, titulo:`Cuenta de ${nombre} creada` }); };
+  $('#pRol').onchange=e=>$('#pCliBox').classList.toggle('hide', e.target.value!=='cliente');
+  $('#pOk').onclick=async()=>{ const nombre=$('#pNom').value.trim(), rol=$('#pRol').value, password=$('#pP').value.trim(), cliente_id=rol==='cliente'?$('#pCli').value:null;
+    if(!nombre) return toast('Pon su nombre'); if(password.length<8) return toast('La clave necesita 8 caracteres o más');
+    if(rol==='cliente' && !cliente_id) return toast('Primero crea el cliente');
+    $('#pOk').disabled=true;
+    if(!await accesos('crear',{ nombre, password, rol, cliente_id })){ $('#pOk').disabled=false; return; }
+    await cargarBase(); await ir('equipo'); mostrarAcceso({ nombre, password, rol, titulo:`Cuenta de ${nombre} creada` }); };
   $('#miClave')?.addEventListener('click', ()=>modal(`<h3>Cambiar mi clave</h3><label>Clave nueva</label><input id="mP" type="password" placeholder="Mínimo 8 caracteres"><label>Repítela</label><input id="mP2" type="password">
       <div class="acts"><div></div><div class="row"><button class="btn ghost" id="mX">Cancelar</button><button class="btn" id="mOk">Guardar</button></div></div>`,
     (ov,cerrar)=>{ ov.querySelector('#mX').onclick=cerrar; ov.querySelector('#mOk').onclick=async()=>{ const a=ov.querySelector('#mP').value, b=ov.querySelector('#mP2').value;
       if(a.length<8) return toast('Mínimo 8 caracteres'); if(a!==b) return toast('No coinciden');
       if(!DEMO){ const { error }=await sb.auth.updateUser({ password:a }); if(error) return err(error); }
       cerrar(); toast('Clave cambiada'); }; }));
-  $('#main').querySelectorAll('[data-clave]').forEach(b=>b.onclick=()=>nuevaClave(b.dataset.clave, b.dataset.n));
-  $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-    if(!confirm(`¿Quitar a ${b.dataset.del} del equipo? Su cuenta se borra y ya no podrá entrar.`)) return;
-    if(!await accesos('quitar',{ email:b.dataset.del })) return;
-    await cargarBase(); toast('Quitado del equipo'); ir('equipo'); });
-  document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{ const v=document.querySelector(`[data-pend="${b.dataset.ok}"]`).value; if(!v) return toast('Elige qué acceso');
-    const fila = v==='equipo' ? { email:b.dataset.mail, rol:'equipo', cliente_id:null } : { email:b.dataset.mail, rol:'cliente', cliente_id:v.slice(2) };
-    const r=await sb.from('invitaciones').upsert(fila); if(r.error) return err(r.error); await cargarBase(); ir('equipo'); });
+  $('#main').querySelectorAll('[data-clave]').forEach(b=>b.onclick=()=>nuevaClave(T.find(p=>p.id===b.dataset.clave)));
+  $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>quitarCuenta(T.find(p=>p.id===b.dataset.del), async()=>{ await cargarBase(); ir('equipo'); }));
 }
 
 /* ================= PORTAL DEL CLIENTE ================= */
@@ -1124,7 +1153,7 @@ function demoClient(modo){
   const m = mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1)), pm = mesISO(new Date(hoy.getFullYear(),hoy.getMonth()-1,1)), s=semHoy;
   const id=()=>Math.random().toString(36).slice(2);
   const DB = {
-    perfiles:[{id:'u1',email:'bryan@replay',nombre:'Bryan',rol:'equipo',created_at:'1'},{id:'u2',email:'marcos@replay',nombre:'Marcos',rol:'equipo',created_at:'2'},{id:'k1',email:'cliente@demo',nombre:'Clínica Sol',rol:'cliente',cliente_id:'c1',created_at:'3'}],
+    perfiles:[{id:'u1',usuario:'bryan',nombre:'Bryan',rol:'socio',created_at:'1'},{id:'u2',usuario:'marcos',nombre:'Marcos',rol:'socio',created_at:'2'},{id:'u3',usuario:'leo',nombre:'Leo',rol:'trabajador',created_at:'3'},{id:'k1',usuario:'clinica.sol',nombre:'Clínica Sol',rol:'cliente',cliente_id:'c1',created_at:'4'}],
     clientes:[{id:'c1',nombre:'Clínica Dental Sol',descripcion:'12 reels/mes + anuncios',activo:true,created_at:'1'},{id:'c2',nombre:'Laura Coach',descripcion:'Marca personal · lanzamiento',activo:true,created_at:'2'},{id:'c3',nombre:'Gym Box 21',descripcion:'Contenido + captación',activo:true,created_at:'3'}],
     tareas:[
       ['c1',s,'Editar 3 reels de tratamientos','reel','Instagram','en_proceso','u1'],['c1',s,'Guion anuncio de Navidad','anuncio',null,'libre',null],['c1',Math.max(1,s-1),'Grabación mensual','estrategia',null,'hecho','u2'],['c1',Math.min(5,s+1),'Secuencia de historias promo','secuencia','Instagram','libre',null],
@@ -1138,7 +1167,7 @@ function demoClient(modo){
     agencia_metricas:[{mes:m,facturacion:4200,clientes_activos:3,seguidores:1850,leads:14,notas:''},{mes:pm,facturacion:2600,clientes_activos:2,seguidores:1200,leads:9,notas:''}],
   };
   const pk = t => t==='invitaciones'?'email':t==='agencia_metricas'?'mes':'id';
-  const user = modo==='cliente' ? {id:'k1'} : {id:'u1'};
+  const user = modo==='cliente' ? {id:'k1'} : modo==='trabajador' ? {id:'u3'} : {id:'u1'};
   const visible = (t, rows) => {
     if(modo!=='cliente') return rows;
     if(t==='videos') return rows.filter(v=>v.cliente_id==='c1');
@@ -1150,7 +1179,7 @@ function demoClient(modo){
     let op='select', payload=null, filters=[], single=false, order=null, withCom=false;
     const b = {
       select(sel=''){ withCom=String(sel).includes('comentarios('); return b; },
-      eq(k,v){ filters.push(r=>r[k]===v); return b; },
+      eq(k,v){ filters.push(r=>r[k]===v); return b; }, in(k,arr){ filters.push(r=>arr.includes(r[k])); return b; },
       order(k,o={}){ order=[k,o.ascending!==false]; return b; },
       limit(){ return b; }, maybeSingle(){ single=true; return b; }, single(){ single=true; return b; }, ilike(k,v){ filters.push(r=>String(r[k]).toLowerCase()===String(v).toLowerCase()); return b; },
       insert(p){ op='insert'; payload=p; return b; }, update(p){ op='update'; payload=p; return b; },
@@ -1176,6 +1205,7 @@ function demoClient(modo){
       if(fn==='marcar_video'){ const v=DB.videos.find(x=>x.id===a.p_video); if(v) v.estado=a.p_estado; }
       return {data:null,error:null};
     },
+    functions:{ invoke:async()=>({data:{setup:false},error:null}) },
     storage:{ from:()=>({ createSignedUrl:async()=>({data:{signedUrl:''},error:null}), remove:async()=>({}) }) },
   };
 }
