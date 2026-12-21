@@ -205,7 +205,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px;font-wei
 .bar{height:6px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:10px}
 .bar i{display:block;height:100%;background:var(--a);transition:width .8s ease}
 
-/* vídeos */
+/* videos */
 .thumb{position:relative;aspect-ratio:16/10;display:grid;place-items:center;margin-bottom:12px;background:var(--n);border:1px solid var(--line);overflow:hidden}
 .thumb .pl{width:52px;height:52px;display:grid;place-items:center;background:var(--a);transition:transform .25s}
 .thumb .pl svg{width:20px;height:20px;margin-left:3px;color:#fff}
@@ -383,7 +383,7 @@ const semanaActual = () => esMesActual() ? semHoy : 0;
 const tc = s => { s=Math.max(0,Math.floor(s)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
 const ini = p => (p?.nombre||p?.email||'?').trim().slice(0,1).toUpperCase();
 const nombreDe = id => st.equipo.find(p=>p.id===id);
-const eur = n => new Intl.NumberFormat('es-ES',{maximumFractionDigits:0,useGrouping:'always'}).format(Number(n||0))+' €';
+const eur = n => 'US$ '+new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(n||0));
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
 function err(e){ console.error(e); toast('Error: '+(e?.message||e)); }
 window.salir = async () => { if(DEMO){ location.href=location.pathname; return; } await sb.auth.signOut(); location.reload(); };
@@ -429,7 +429,7 @@ function enlazarGen(raiz){ raiz.querySelectorAll('[data-gen]').forEach(b=>b.oncl
 function mostrarAcceso({ nombre, password, rol='cliente', titulo='Acceso creado' }){
   const web = location.href.split('?')[0].split('#')[0];
   const intro = rol==='cliente' ? 'Ya tienes acceso a tu panel de Replay 🎬' : 'Ya tienes tu cuenta en el CRM de Replay 🚀';
-  const msg = `Hola ${nombre}! ${intro}\n\nEntra aquí: ${web}\nNombre: ${nombre}\nClave: ${password}${rol==='cliente'?'\n\nAhí verás tus vídeos editados y podrás pedirnos cambios en el segundo exacto.':''}`;
+  const msg = `¡Hola ${nombre}! ${intro}\n\nEntra aquí: ${web}\nNombre: ${nombre}\nClave: ${password}${rol==='cliente'?'\n\nAhí verás tus videos editados y podrás pedirnos cambios en el segundo exacto.':''}`;
   modal(`<h3>${titulo} ✅</h3><p class="small">Guarda o envía estos datos ahora: por seguridad la clave no se vuelve a mostrar.</p>
     <div class="card" style="margin-top:14px;padding:14px;font-size:13px;line-height:1.9">
       <div><span class="small">Web</span><br><b>${esc(web)}</b></div>
@@ -583,7 +583,7 @@ function editarTarea(t, recargar){
     </div>
     <label>Quién lo hace</label><select id="fA">${opsEq}</select>
     <div class="row" style="margin-top:10px">
-      <button class="btn ghost sm" id="fYo">${I.users.replace('<svg','<svg width="14"')} Lo cojo yo</button>
+      <button class="btn ghost sm" id="fYo">${I.users.replace('<svg','<svg width="14"')} Me encargo yo</button>
       <button class="btn ghost sm" id="fHecho">${I.check.replace('<svg','<svg width="14"')} Marcar hecho</button>
     </div>
     <div class="acts">
@@ -611,7 +611,7 @@ function editarTarea(t, recargar){
 async function cambiarEstado(t, estado, recargar){
   const fila={ estado, asignado: estado==='libre' ? null : (t.asignado||st.user.id) };
   const r=await sb.from('tareas').update(fila).eq('id',t.id); if(r.error) return err(r.error);
-  toast(estado==='hecho'?'¡Hecho!':estado==='en_proceso'?'Te la has asignado':'Tarea liberada'); recargar();
+  toast(estado==='hecho'?'¡Hecho!':estado==='en_proceso'?'Ahora es tuya':'Tarea liberada'); recargar();
 }
 async function copiarMesAnterior(filtro, recargar){
   const ant = new Date(st.mes.getFullYear(), st.mes.getMonth()-1, 1);
@@ -650,37 +650,37 @@ async function vInicio(){
   const li = t => { const cli=t.cliente_id?st.clientes.find(c=>c.id===t.cliente_id)?.nombre:'Agencia'; return `<div class="li">
       <button class="chk ${t.estado==='hecho'?'on':''}" data-done="${t.id}" title="Marcar hecho">${I.check}</button>
       <div class="tt"><b>${esc(t.titulo)}</b><span>${esc(cli)} · ${TIPOS[t.tipo]}${t.red_social?' · '+esc(t.red_social):''}</span></div>
-      ${t.estado==='libre'?`<button class="btn ghost sm" data-take="${t.id}">Lo cojo</button>`:`<span class="st ${t.estado}">${ESTADOS[t.estado]}</span>`}</div>`; };
+      ${t.estado==='libre'?`<button class="btn ghost sm" data-take="${t.id}">Me encargo</button>`:`<span class="st ${t.estado}">${ESTADOS[t.estado]}</span>`}</div>`; };
   pagina(`
     <div class="hero">
       <div class="small">${fecha[0].toUpperCase()+fecha.slice(1)}</div>
       <h2>${saludo()}, ${esc(st.perfil.nombre||'')} 👋</h2>
-      <p>Semana ${semHoy} de ${MESES[hoy.getMonth()]}. Esto es lo que tenéis entre manos.</p>
+      <p>Semana ${semHoy} de ${MESES[hoy.getMonth()]}. Esto es lo que tienen entre manos.</p>
       <div class="chips"><span class="chip"><span class="d"></span>${st.clientes.filter(c=>c.activo).length} clientes activos</span><span class="chip">${T.filter(t=>t.estado==='hecho').length}/${T.length} tareas del mes hechas</span>${st.esSocio?`<span class="chip">Nivel ${niv.n} · ${niv.nombre}</span>`:''}</div>
     </div>
     <div class="grid g4" style="margin-bottom:18px">
       <div class="card kpi click" data-go="calendario"><div class="ic">${I.cal}</div><div class="v">${semana.filter(t=>t.estado==='hecho').length}<small>/${semana.length}</small></div><div class="l">Tareas de esta semana hechas</div><div class="bar"><i style="width:${pct(semana.filter(t=>t.estado==='hecho').length,semana.length)}%"></i></div></div>
       <div class="card kpi click" data-go="calendario"><div class="ic">${I.free}</div><div class="v">${T.filter(t=>t.estado==='libre').length}</div><div class="l">Tareas libres sin dueño</div></div>
-      <div class="card kpi warn click" id="kV"><div class="ic">${I.video}</div><div class="v">${vCambios.length}</div><div class="l">Vídeos con cambios del cliente</div></div>
+      <div class="card kpi warn click" id="kV"><div class="ic">${I.video}</div><div class="v">${vCambios.length}</div><div class="l">Videos con cambios del cliente</div></div>
       ${st.esSocio?`<div class="card kpi ok click" data-go="nivel"><div class="ic">${I.chart}</div><div class="v">${eur(fact)}</div><div class="l">Facturación de ${MESES[hoy.getMonth()]}</div></div>`
         :`<div class="card kpi ok click" data-go="calendario"><div class="ic">${I.check}</div><div class="v">${T.filter(t=>t.asignado===st.user.id&&t.estado==='hecho').length}</div><div class="l">Tareas que has terminado este mes</div></div>`}
     </div>
     <div class="grid g2" style="margin-bottom:18px">
       <div class="card">
         <div class="blkhead"><h3 class="blk">${I.list} Mi semana</h3><span class="small">Semana ${semHoy}</span></div>
-        <div class="list">${mias.map(li).join('') || '<div class="small" style="padding:10px 0">No tienes nada asignado esta semana. Coge algo de la lista de libres 👇</div>'}</div>
-        <div class="blkhead" style="margin:18px 0 6px"><h3 class="blk">${I.free} Libres para coger</h3></div>
+        <div class="list">${mias.map(li).join('') || '<div class="small" style="padding:10px 0">No tienes nada asignado esta semana. Elige una de las tareas libres 👇</div>'}</div>
+        <div class="blkhead" style="margin:18px 0 6px"><h3 class="blk">${I.free} Libres para tomar</h3></div>
         <div class="list">${libres.slice(0,6).map(li).join('') || '<div class="small" style="padding:10px 0">Todo está repartido 🙌</div>'}</div>
       </div>
       <div class="card">
-        <div class="blkhead"><h3 class="blk">${I.video} Vídeos por corregir</h3></div>
+        <div class="blkhead"><h3 class="blk">${I.video} Videos por corregir</h3></div>
         <div class="list">${vCambios.map(v=>{ const p=(v.comentarios||[]).filter(c=>!c.resuelto).length; return `<div class="li" style="cursor:pointer" data-vid="${v.id}">
           <div class="cl-av" style="width:34px;height:34px;font-size:12px">${I.play.replace('<svg','<svg width="13"')}</div>
           <div class="tt"><b>${esc(v.titulo)}</b><span>${esc(st.clientes.find(c=>c.id===v.cliente_id)?.nombre||'')} · ${p} cambio(s)</span></div>
           <span class="vstate cambios">Con cambios</span></div>`; }).join('') || '<div class="small" style="padding:10px 0">Ningún cliente ha pedido cambios ✨</div>'}</div>
         <div class="blkhead" style="margin:18px 0 10px"><h3 class="blk">${I.spark} Accesos rápidos</h3></div>
         <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
-          ${[['calendario',I.cal,'Calendario','Todo por semanas'],['clientes',I.users,'Clientes','Tareas y vídeos'],['contenido',I.rocket,'Nuestras redes','Qué subimos'],st.esSocio?['nivel',I.chart,'Nivel','Cómo vamos']:['calendario',I.list,'Mis tareas','Lo que me toca']].map(([v,i,a,b])=>`
+          ${[['calendario',I.cal,'Calendario','Todo por semanas'],['clientes',I.users,'Clientes','Tareas y videos'],['contenido',I.rocket,'Nuestras redes','Qué subimos'],st.esSocio?['nivel',I.chart,'Nivel','Cómo vamos']:['calendario',I.list,'Mis tareas','Lo que me toca']].map(([v,i,a,b])=>`
             <div class="card click" data-go="${v}" style="padding:13px"><div class="quick"><div class="ic">${i}</div><div><b>${a}</b><span>${b}</span></div></div></div>`).join('')}
         </div>
       </div>
@@ -688,7 +688,7 @@ async function vInicio(){
     <div class="blkhead"><h3 class="blk">${I.users} Clientes este mes</h3><a href="#" data-go="clientes" class="small">Ver todos →</a></div>
     <div class="grid g3">${tarjetasClientes(T, V)}</div>`);
   $('#main').querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{ e.preventDefault(); st.mes=new Date(hoy.getFullYear(),hoy.getMonth(),1); ir(el.dataset.go); });
-  $('#kV').onclick=()=>{ if(vCambios[0]) abrirCliente(vCambios[0].cliente_id,'videos'); else toast('No hay vídeos con cambios'); };
+  $('#kV').onclick=()=>{ if(vCambios[0]) abrirCliente(vCambios[0].cliente_id,'videos'); else toast('No hay videos con cambios'); };
   $('#main').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>cambiarEstado(T.find(t=>t.id===b.dataset.done),'hecho',()=>ir('inicio')));
   $('#main').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>cambiarEstado(T.find(t=>t.id===b.dataset.take),'en_proceso',()=>ir('inicio')));
   $('#main').querySelectorAll('[data-vid]').forEach(el=>el.onclick=()=>{ st.cliente=V.find(v=>v.id===el.dataset.vid).cliente_id; st.vista='clientes'; menuEquipo(); abrirRevision(V.find(v=>v.id===el.dataset.vid)); });
@@ -700,7 +700,7 @@ function tarjetasClientes(T, V){
     const vr=V.filter(v=>v.cliente_id===c.id && v.estado==='cambios').length;
     return `<div class="card click" data-cli="${c.id}">
       <div class="cl-top"><div class="cl-av">${ini(c)}</div><div><h3>${esc(c.nombre)}</h3><div class="small">${esc(c.descripcion||'')}</div></div>${ring(pct(h,ts.length))}</div>
-      <div class="stats"><div><b>${ts.length}</b>tareas</div><div><b>${h}</b>hechas</div><div><b>${l}</b>libres</div><div><b style="${vr?'color:var(--a2)':''}">${vr}</b>vídeos con cambios</div></div>
+      <div class="stats"><div><b>${ts.length}</b>tareas</div><div><b>${h}</b>hechas</div><div><b>${l}</b>libres</div><div><b style="${vr?'color:var(--a2)':''}">${vr}</b>videos con cambios</div></div>
     </div>`;}).join('') || '<div class="empty">Todavía no hay clientes. Créalos en “Todos los clientes”.</div>';
 }
 function enlazarClientes(){ $('#main').querySelectorAll('[data-cli]').forEach(el=>el.onclick=()=>abrirCliente(el.dataset.cli)); }
@@ -757,7 +757,7 @@ async function vClientes(){
   ]);
   const inact = st.clientes.filter(c=>!c.activo);
   pagina(`
-    <div class="head"><div><div class="crumb">Clientes</div><h2 class="title">Todos los clientes</h2><div class="sub">Progreso de ${mesTxt(st.mes)}. Entra en uno para ver sus tareas, vídeos y accesos.</div></div>
+    <div class="head"><div><div class="crumb">Clientes</div><h2 class="title">Todos los clientes</h2><div class="sub">Progreso de ${mesTxt(st.mes)}. Entra en uno para ver sus tareas, videos y accesos.</div></div>
       <div class="row">${selectorMes()}${st.esSocio?`<button class="btn" id="bNuevoC">${I.plus} Nuevo cliente</button>`:''}</div></div>
     <div class="grid g3">${tarjetasClientes(tareas||[], vids||[])}</div>
     ${inact.length?`<h3 class="blk" style="margin:28px 0 12px;color:var(--muted)">Clientes pausados</h3><div class="grid g3" style="opacity:.55">${inact.map(c=>`<div class="card click" data-cli="${c.id}"><div class="cl-top"><div class="cl-av">${ini(c)}</div><div><h3>${esc(c.nombre)}</h3><div class="small">Pausado</div></div></div></div>`).join('')}</div>`:''}`);
@@ -767,7 +767,7 @@ async function vClientes(){
 }
 function editarCliente(c){
   const nuevo=!c.id;
-  modal(`<h3>${nuevo?'Nuevo cliente':'Editar cliente'}</h3><p class="small">${nuevo?'Créalo y, si quieres, dale ya su acceso al panel.':'Cambia sus datos. Sus accesos están en la pestaña “Acceso del cliente”.'}</p>
+  modal(`<h3>${nuevo?'Nuevo cliente':'Editar cliente'}</h3><p class="small">${nuevo?'Créalo y, si quieres, dale acceso a su panel ahora.':'Cambia sus datos. Sus accesos están en la pestaña “Acceso del cliente”.'}</p>
     <label>Nombre del cliente</label><input id="cN" value="${esc(c.nombre||'')}" placeholder="Ej: Clínica Dental Sol">
     <label>Qué es / qué le hacemos</label><textarea id="cD" rows="2" placeholder="Ej: 12 reels al mes + anuncios">${esc(c.descripcion||'')}</textarea>
     ${nuevo?`
@@ -776,7 +776,7 @@ function editarCliente(c){
       <div id="cAccBox">
         <label>Nombre con el que entrará</label><input id="cE" placeholder="Ej: Laura">
         <label>Clave de acceso</label>${campoClave('cP')}
-        <p class="small" style="margin:8px 0 0">Al guardar te enseño los datos listos para enviárselos.</p>
+        <p class="small" style="margin:8px 0 0">Al guardar te muestro los datos listos para enviárselos.</p>
       </div>
     </div>`:`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cA" style="width:auto" ${c.activo?'checked':''}> Cliente activo (si lo quitas, queda en “pausados”)</label>`}
     <div class="acts"><div>${nuevo?'':'<button class="btn danger" id="cDel">Borrar cliente</button>'}</div><div class="row"><button class="btn ghost" id="cX">Cancelar</button><button class="btn" id="cOk">${nuevo?'Crear cliente':'Guardar'}</button></div></div>`,
@@ -800,7 +800,7 @@ function editarCliente(c){
       if(okAcc) mostrarAcceso({ nombre:nomAcc, password, rol:'cliente', titulo:`${fila.nombre} creado` }); else toast('Cliente creado');
     };
     g('#cDel')?.addEventListener('click', async()=>{
-      if(prompt(`Esto borra a ${c.nombre} con todas sus tareas, vídeos y comentarios. No se puede deshacer.\n\nEscribe BORRAR para confirmar:`)!=='BORRAR') return;
+      if(prompt(`Esto borra a ${c.nombre} con todas sus tareas, videos y comentarios. No se puede deshacer.\n\nEscribe BORRAR para confirmar:`)!=='BORRAR') return;
       const { data:vs } = await sb.from('videos').select('storage_path').eq('cliente_id',c.id);
       if(vs?.length && !DEMO) await sb.storage.from('videos').remove(vs.map(v=>v.storage_path));
       const { data:cuentas } = await sb.from('perfiles').select('id').eq('cliente_id',c.id);
@@ -827,11 +827,11 @@ async function vClienteDetalle(){
       </div>
       <div class="row">
         <div class="chip">${h}/${T.length} tareas hechas</div>
-        <div class="chip">${(vs||[]).filter(v=>v.estado==='cambios').length} vídeos con cambios</div>
+        <div class="chip">${(vs||[]).filter(v=>v.estado==='cambios').length} videos con cambios</div>
         ${st.esSocio?`<button class="btn ghost" id="bEditC">${I.edit} Editar</button>`:''}
       </div>
     </div>
-    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['videos',I.video,'Vídeos y revisiones'],...(st.esSocio?[['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
+    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['videos',I.video,'Videos y revisiones'],...(st.esSocio?[['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
     <div id="cBody"></div>`);
   $('#bVolver').onclick=e=>{ e.preventDefault(); st.cliente=null; ir('clientes'); };
   $('#bEditC')?.addEventListener('click', ()=>editarCliente(c));
@@ -863,8 +863,8 @@ async function tabVideos(c){
   if(error) throw error;
   $('#cBody').innerHTML = `
     <div class="head" style="margin-bottom:16px;align-items:center">
-      <div class="small">El cliente ve estos vídeos y deja los cambios en el segundo exacto.</div>
-      <label class="btn" style="margin:0;color:#fff;font-size:14px">${I.upload} Subir vídeo editado<input type="file" id="vFile" accept="video/*" class="hide"></label>
+      <div class="small">El cliente ve estos videos y deja los cambios en el segundo exacto.</div>
+      <label class="btn" style="margin:0;color:#fff;font-size:14px">${I.upload} Subir video editado<input type="file" id="vFile" accept="video/*" class="hide"></label>
     </div>
     <div id="vUp"></div>
     <div class="grid g3">${listaVideos(vids)}</div>`;
@@ -879,20 +879,20 @@ function listaVideos(vids){
       <div class="row" style="margin-top:10px;justify-content:space-between">
         <span class="vstate ${v.estado}">${VESTADOS[v.estado]}</span>
         <span class="small">${pend?`${pend} cambio(s) pendiente(s)`:new Date(v.created_at).toLocaleDateString('es-ES')}</span>
-      </div></div>`;}).join('') || '<div class="empty">Todavía no hay vídeos</div>';
+      </div></div>`;}).join('') || '<div class="empty">Todavía no hay videos</div>';
 }
 function enlazarVideos(vids){ $('#main').querySelectorAll('.card[data-v]').forEach(el=>el.onclick=()=>abrirRevision(vids.find(v=>v.id===el.dataset.v))); }
 async function subirVideo(c, file){
   if(!file) return;
-  if(DEMO) return toast('En la demo no se suben vídeos');
-  const titulo = prompt('Nombre del vídeo:', file.name.replace(/\.[^.]+$/,'')); if(titulo===null) return;
+  if(DEMO) return toast('En la demo no se suben videos');
+  const titulo = prompt('Nombre del video:', file.name.replace(/\.[^.]+$/,'')); if(titulo===null) return;
   const path = `${c.id}/${Date.now()}-${file.name.normalize('NFD').replace(/[^\w.-]+/g,'_')}`;
   $('#vUp').innerHTML = `<div class="card" style="margin-bottom:14px">Subiendo ${esc(file.name)} (${(file.size/1048576).toFixed(1)} MB)…<div class="progress"><i id="vBar"></i></div></div>`;
   try{
     await subirConProgreso(path, file, p=>{ const b=$('#vBar'); if(b) b.style.width=p+'%'; });
     const r = await sb.from('videos').insert({ cliente_id:c.id, titulo:titulo||file.name, storage_path:path, subido_por:st.user.id }); if(r.error) throw r.error;
-    toast('Vídeo subido'); ir('clientes');
-  }catch(e){ $('#vUp').innerHTML=''; err(e.status===413||String(e.message).includes('size') ? 'El vídeo pesa demasiado para el plan gratis (máx. 50 MB).' : e); }
+    toast('Video subido'); ir('clientes');
+  }catch(e){ $('#vUp').innerHTML=''; err(e.status===413||String(e.message).includes('size') ? 'El video pesa demasiado para el plan gratis (máx. 50 MB).' : e); }
 }
 async function subirConProgreso(path, file, onP){
   const { data:{ session } } = await sb.auth.getSession();
@@ -904,7 +904,7 @@ async function subirConProgreso(path, file, onP){
     x.setRequestHeader('Content-Type', file.type||'video/mp4');
     x.upload.onprogress=e=>e.lengthComputable&&onP(Math.round(e.loaded/e.total*100));
     x.onload=()=> x.status<300 ? ok() : ko({status:x.status, message:x.responseText});
-    x.onerror=()=>ko(new Error('Fallo de red al subir'));
+    x.onerror=()=>ko(new Error('Error de conexión al subir'));
     x.send(file);
   });
 }
@@ -913,15 +913,15 @@ async function abrirRevision(v){
   const { data:url, error } = await sb.storage.from('videos').createSignedUrl(v.storage_path, 60*60*6);
   if(error) return err(error);
   const vuelta = equipo ? ()=>{ st.tabCliente='videos'; ir('clientes'); } : ()=>irC('c_videos');
-  const cli = equipo ? st.clientes.find(c=>c.id===v.cliente_id)?.nombre : 'Mis vídeos';
+  const cli = equipo ? st.clientes.find(c=>c.id===v.cliente_id)?.nombre : 'Mis videos';
   pagina(`
     <div class="head">
       <div><div class="crumb"><a href="#" id="rVolver">${esc(cli)}</a> ${I.right.replace('<svg','<svg width="12"')} Revisión</div><h2 class="title">${esc(v.titulo)}</h2>
         <div class="sub">Pausa donde quieras un cambio, escríbelo y queda guardado en ese segundo.</div></div>
       <div class="row">
         ${equipo
-          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn danger sm" id="rDel">Borrar vídeo</button>`
-          : `<span class="vstate ${v.estado}" id="rEstTxt">${VESTADOS[v.estado]}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar vídeo</button>`:''}`}
+          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn danger sm" id="rDel">Borrar video</button>`
+          : `<span class="vstate ${v.estado}" id="rEstTxt">${VESTADOS[v.estado]}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar video</button>`:''}`}
       </div>
     </div>
     <div class="review">
@@ -958,14 +958,14 @@ async function abrirRevision(v){
     pintar(); toast('Cambio guardado en '+tc(vid.currentTime));
   };
   if(equipo){
-    $('#rRen').onclick=async()=>{ const t=prompt('Nuevo nombre del vídeo:', v.titulo); if(!t?.trim()) return;
+    $('#rRen').onclick=async()=>{ const t=prompt('Nuevo nombre del video:', v.titulo); if(!t?.trim()) return;
       const r=await sb.from('videos').update({titulo:t.trim()}).eq('id',v.id); if(r.error) return err(r.error); v.titulo=t.trim(); $('#main h2.title').textContent=v.titulo; toast('Nombre cambiado'); };
     $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; toast('Estado actualizado'); };
-    $('#rDel').onclick=async()=>{ if(!confirm('¿Borrar este vídeo y sus comentarios? No se puede deshacer.')) return;
+    $('#rDel').onclick=async()=>{ if(!confirm('¿Borrar este video y sus comentarios? No se puede deshacer.')) return;
       await sb.storage.from('videos').remove([v.storage_path]); const r=await sb.from('videos').delete().eq('id',v.id); if(r.error) return err(r.error); vuelta(); };
   } else {
-    $('#rAprobar')?.addEventListener('click', async()=>{ if(!confirm('¿Aprobar este vídeo tal como está?')) return;
-      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Vídeo aprobado!'); irC('c_videos'); });
+    $('#rAprobar')?.addEventListener('click', async()=>{ if(!confirm('¿Aprobar este video tal como está?')) return;
+      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Video aprobado!'); irC('c_videos'); });
   }
 }
 async function tabAcceso(c){
@@ -987,10 +987,10 @@ async function tabAcceso(c){
       <div class="card">
         <h3 class="blk">${I.alert} Qué ve el cliente</h3>
         <div class="list" style="margin-top:8px">
-          <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>Sus vídeos editados</b><span>Los reproduce y deja cambios en el segundo exacto</span></div></div>
+          <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>Sus videos editados</b><span>Los reproduce y deja cambios en el segundo exacto</span></div></div>
           <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>En qué estamos este mes</b><span>Las tareas por semana y si están hechas</span></div></div>
-          <div class="li"><span class="st libre">No</span><div class="tt"><b>Quién hace cada cosa</b><span>Los nombres del equipo solo los veis vosotros</span></div></div>
-          <div class="li"><span class="st libre">No</span><div class="tt"><b>Otros clientes ni la agencia</b><span>Nada de vuestras redes ni del nivel</span></div></div>
+          <div class="li"><span class="st libre">No</span><div class="tt"><b>Quién hace cada cosa</b><span>Los nombres del equipo solo los ve el equipo</span></div></div>
+          <div class="li"><span class="st libre">No</span><div class="tt"><b>Otros clientes ni la agencia</b><span>Nada de las redes de la agencia ni del nivel</span></div></div>
         </div>
       </div>
     </div>`;
@@ -1037,7 +1037,7 @@ async function vNivel(){
     <div class="grid g2">
       <div class="card">
         <h3 class="blk">${I.edit} Datos de ${mesTxt(st.mes)}</h3>
-        <div class="two"><div><label>Facturación (€)</label><input id="nF" type="number" value="${act.facturacion}"></div><div><label>Clientes activos</label><input id="nC" type="number" value="${act.clientes_activos}"></div>
+        <div class="two"><div><label>Facturación (USD)</label><input id="nF" type="number" value="${act.facturacion}"></div><div><label>Clientes activos</label><input id="nC" type="number" value="${act.clientes_activos}"></div>
         <div><label>Seguidores totales</label><input id="nS" type="number" value="${act.seguidores}"></div><div><label>Leads / llamadas</label><input id="nL" type="number" value="${act.leads}"></div></div>
         <label>Notas (qué ha funcionado, qué no, próximos pasos)</label><textarea id="nN" rows="3">${esc(act.notas||'')}</textarea>
         <button class="btn" id="nOk" style="margin-top:12px">Guardar mes</button>
@@ -1046,7 +1046,7 @@ async function vNivel(){
         <h3 class="blk">${I.chart} Facturación por mes</h3>
         <div style="display:flex;align-items:flex-end;gap:8px;height:170px;margin-top:18px">
           ${hist.map(m=>{ const d=new Date(m.mes+'T00:00'); return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end" title="${eur(m.facturacion)}">
-            <span class="small" style="font-size:10px">${eur(m.facturacion).replace(' €','')}</span>
+            <span class="small" style="font-size:10px">${eur(m.facturacion).replace('US$ ','')}</span>
             <div style="width:100%;max-width:38px;height:${Math.max(3,m.facturacion/maxF*120)}px;background:var(--a)"></div>
             <span class="small" style="text-transform:capitalize">${MESES[d.getMonth()].slice(0,3)}</span></div>`; }).join('') || '<div class="small">Aún sin datos</div>'}
         </div>
@@ -1076,7 +1076,7 @@ async function vEquipo(){
       <h3 class="blk">${I.plus} Crear una cuenta</h3>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end">
         <div><label>Nombre (con él entrará)</label><input id="pNom" value="${hayMarcos?'':'Marcos'}" placeholder="Ej: Marcos"></div>
-        <div><label>Tipo de persona</label><select id="pRol"><option value="socio" ${hayMarcos?'':'selected'}>Socio · ve y edita todo</option><option value="trabajador">Trabajador · tareas y vídeos</option><option value="cliente">Cliente · solo su panel</option></select></div>
+        <div><label>Tipo de persona</label><select id="pRol"><option value="socio" ${hayMarcos?'':'selected'}>Socio · ve y edita todo</option><option value="trabajador">Trabajador · tareas y videos</option><option value="cliente">Cliente · solo su panel</option></select></div>
         <div id="pCliBox" class="hide"><label>¿De qué cliente?</label><select id="pCli">${st.clientes.map(c=>`<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select></div>
         <div><label>Clave</label>${campoClave('pP')}</div>
       </div>
@@ -1084,8 +1084,8 @@ async function vEquipo(){
     </div>
     <div class="grid g3">
       ${grupo('socio', `${I.key} Socios`, 'Ven y editan todo: dinero, clientes, cuentas.')}
-      ${grupo('trabajador', `${I.users} Trabajadores`, 'Calendario, tareas, vídeos y redes. Sin dinero ni cuentas.')}
-      ${grupo('cliente', `${I.video} Clientes`, 'Solo sus vídeos y su progreso.')}
+      ${grupo('trabajador', `${I.users} Trabajadores`, 'Calendario, tareas, videos y redes. Sin dinero ni cuentas.')}
+      ${grupo('cliente', `${I.video} Clientes`, 'Solo sus videos y su progreso.')}
     </div>`);
   enlazarGen($('#main'));
   $('#pRol').onchange=e=>$('#pCliBox').classList.toggle('hide', e.target.value!=='cliente');
@@ -1111,7 +1111,7 @@ function menuCliente(){
   $('#side').innerHTML = `
     <div class="brand"><img src="logo.png" alt=""><b>replay<i>.</i></b></div>
     <div class="sec">Tu panel</div>
-    ${n('c_inicio',I.home,'Inicio')}${n('c_videos',I.video,'Mis vídeos')}${n('c_progreso',I.list,'Progreso del mes')}
+    ${n('c_inicio',I.home,'Inicio')}${n('c_videos',I.video,'Mis videos')}${n('c_progreso',I.list,'Progreso del mes')}
     <div class="me" style="margin-top:auto"><div class="av">${ini(st.miCliente||st.perfil)}</div><div><div class="nm">${esc(st.miCliente?.nombre||'')}</div><div class="rl">Cliente</div></div><button title="Salir" onclick="salir()">${I.out.replace('<svg','<svg width="17" height="17"')}</button></div>`;
   $('#side').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>irC(b.dataset.v));
 }
@@ -1127,18 +1127,18 @@ async function irC(v){
   if(v==='c_inicio'){
     const porRevisar=V.filter(x=>x.estado==='en_revision');
     pagina(`
-      <div class="hero"><h2>${saludo()}${st.miCliente?', '+esc(st.miCliente.nombre):''} 👋</h2><p>Aquí tienes tus vídeos editados y cómo va tu mes con Replay.</p>
-        <div class="chips"><span class="chip"><span class="d"></span>${h}/${P.length} tareas del mes hechas</span><span class="chip">${porRevisar.length} vídeo(s) esperando tu revisión</span></div></div>
+      <div class="hero"><h2>${saludo()}${st.miCliente?', '+esc(st.miCliente.nombre):''} 👋</h2><p>Aquí tienes tus videos editados y cómo va tu mes con Replay.</p>
+        <div class="chips"><span class="chip"><span class="d"></span>${h}/${P.length} tareas del mes hechas</span><span class="chip">${porRevisar.length} video(s) esperando tu revisión</span></div></div>
       <div class="grid g4" style="margin-bottom:18px">
-        <div class="card kpi click" data-go="c_videos"><div class="ic">${I.video}</div><div class="v">${porRevisar.length}</div><div class="l">Vídeos para revisar</div></div>
+        <div class="card kpi click" data-go="c_videos"><div class="ic">${I.video}</div><div class="v">${porRevisar.length}</div><div class="l">Videos para revisar</div></div>
         <div class="card kpi warn click" data-go="c_videos"><div class="ic">${I.edit}</div><div class="v">${V.filter(x=>x.estado==='cambios').length}</div><div class="l">En corrección</div></div>
         <div class="card kpi ok click" data-go="c_videos"><div class="ic">${I.check}</div><div class="v">${V.filter(x=>x.estado==='aprobado').length}</div><div class="l">Aprobados</div></div>
         <div class="card kpi click" data-go="c_progreso"><div class="ic">${I.list}</div><div class="v">${pct(h,P.length)}%</div><div class="l">Del mes completado</div><div class="bar"><i style="width:${pct(h,P.length)}%"></i></div></div>
       </div>
-      <div class="blkhead"><h3 class="blk">${I.video} Últimos vídeos</h3><a href="#" class="small" data-go="c_videos">Ver todos →</a></div>
+      <div class="blkhead"><h3 class="blk">${I.video} Últimos videos</h3><a href="#" class="small" data-go="c_videos">Ver todos →</a></div>
       <div class="grid g3">${listaVideos(V.slice(0,3))}</div>`);
   } else if(v==='c_videos'){
-    pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Mis vídeos</h2><div class="sub">Abre un vídeo, pausa donde quieras un cambio y escríbelo. O apruébalo si está perfecto.</div></div></div>
+    pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Mis videos</h2><div class="sub">Abre un video, pausa donde quieras un cambio y escríbelo. O apruébalo si está perfecto.</div></div></div>
       <div class="grid g3">${listaVideos(V)}</div>`);
   } else {
     pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Progreso del mes</h2><div class="sub">${h} de ${P.length} tareas hechas</div></div>${selectorMes()}</div>
@@ -1159,7 +1159,7 @@ function demoClient(modo){
     tareas:[
       ['c1',s,'Editar 3 reels de tratamientos','reel','Instagram','en_proceso','u1'],['c1',s,'Guion anuncio de Navidad','anuncio',null,'libre',null],['c1',Math.max(1,s-1),'Grabación mensual','estrategia',null,'hecho','u2'],['c1',Math.min(5,s+1),'Secuencia de historias promo','secuencia','Instagram','libre',null],
       ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Reel de lanzamiento','reel','TikTok','en_proceso','u2'],['c2',Math.min(5,s+1),'Email de bienvenida','estrategia',null,'libre',null],
-      ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'4 reels de entrenos','reel','Instagram','libre',null],
+      ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'4 reels de entrenamientos','reel','Instagram','libre',null],
       [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,s,'Secuencia “detrás de cámaras”','secuencia','Instagram','libre',null],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],[null,Math.min(5,s+1),'Historia encuesta','historia','Instagram','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
     videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',created_at:new Date().toISOString()}],
