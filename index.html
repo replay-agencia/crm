@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Replay · CRM</title>
 <link rel="icon" href="avatar.png">
+<!-- Velocidad (Marcos, 21/12): abrir antes las conexiones y bajar la librería de Supabase en un solo archivo. -->
+<link rel="preconnect" href="https://mrjaptawbqmtjubreclr.supabase.co" crossorigin>
+<link rel="preconnect" href="https://esm.sh" crossorigin>
+<link rel="modulepreload" href="https://esm.sh/@supabase/supabase-js@2.121.0/es2022/supabase-js.bundle.mjs" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Plus+Jakarta+Sans:wght@300;700&display=swap" rel="stylesheet">
 <style>
 /* Branding oficial Replay, versión oscura (Marcos, 20/12): fondo negro #050505, blanco y azul #0052FF. Casi sin grises.
@@ -302,6 +307,11 @@ tr:last-child td{border-bottom:0}
   .review{grid-template-columns:1fr}
   .lvl{grid-template-columns:repeat(2,1fr)}
 }
+/* carga entre pantallas (solo aparece si tarda más de 0,12 s) */
+#main .page{transition:opacity .15s}
+#main.cargando .page{opacity:.45;pointer-events:none}
+#main.cargando::before{content:"";position:fixed;top:0;left:0;height:2px;width:100%;background:var(--a);z-index:60;transform-origin:left;animation:barraCarga 1.6s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes barraCarga{from{transform:scaleX(0)}to{transform:scaleX(.85)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -356,12 +366,32 @@ tr:last-child td{border-bottom:0}
 </div>
 
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0/es2022/supabase-js.bundle.mjs';
 
 const SUPABASE_URL = 'https://mrjaptawbqmtjubreclr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_muOzNAxN_e-IGiAj1LcQPw_eqeKfVOX';
 const DEMO = new URLSearchParams(location.search).get('demo');
-let sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* Caché de lecturas (velocidad): lo que ya se pidió hace menos de 60 s se muestra al instante.
+   Cualquier cambio (crear, editar, borrar) vacía la caché, y también al volver a la pestaña. */
+const CACHE = new Map(), VIDA = 60000;
+const cab = (init, k) => { const h=init?.headers; if(!h) return ''; return (h instanceof Headers ? h.get(k) : (h[k]||h[k.toLowerCase()])) || ''; };
+const respuesta = r => new Response([101,204,205,304].includes(r.status) ? null : r.body, { status:r.status, statusText:r.statusText, headers:r.headers });
+async function fetchRapido(input, init={}){
+  const url = String(input instanceof Request ? input.url : input);
+  const metodo = String(init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  if(['POST','PATCH','PUT','DELETE'].includes(metodo) && /\/rest\/v1\/(?!rpc\/)|\/functions\/v1\//.test(url)) CACHE.clear();
+  if(metodo!=='GET' || !url.includes('/rest/v1/')) return fetch(input, init);
+  const clave = url+'|'+cab(init,'Accept')+'|'+cab(init,'Prefer');
+  const ya = CACHE.get(clave);
+  if(ya && Date.now()-ya.t < VIDA) return respuesta(await ya.p);
+  const p = fetch(input, init).then(async res => ({ status:res.status, statusText:res.statusText, headers:[...res.headers], body:await res.text() }));
+  CACHE.set(clave, { t:Date.now(), p });
+  try{ const r = await p; if(r.status!==200) CACHE.delete(clave); return respuesta(r); }
+  catch(e){ CACHE.delete(clave); throw e; }
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') CACHE.clear(); });
+let sb = createClient(SUPABASE_URL, SUPABASE_KEY, { global:{ fetch:fetchRapido } });
 
 /* ================= iconos ================= */
 const ic = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -415,7 +445,7 @@ const nombreDe = id => st.equipo.find(p=>p.id===id);
 const eur = n => 'US$ '+new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(n||0));
 function toast(m){ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
 function err(e){ console.error(e); toast('Error: '+(e?.message||e)); }
-window.salir = async () => { if(DEMO){ location.href=location.pathname; return; } await sb.auth.signOut(); location.reload(); };
+window.salir = async () => { if(DEMO){ location.href=location.pathname; return; } Object.keys(localStorage).filter(k=>k.startsWith('replay-crm:')).forEach(k=>localStorage.removeItem(k)); await sb.auth.signOut(); location.reload(); };
 function saludo(){ const h=hoy.getHours(); return h<14?'Buenos días':h<21?'Buenas tardes':'Buenas noches'; }
 function ring(p){ const r=21, c=2*Math.PI*r; return `<svg class="ring" viewBox="0 0 52 52"><circle class="bg" cx="26" cy="26" r="${r}"/><circle class="fg" cx="26" cy="26" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 26 26)"/><text x="26" y="26">${p}%</text></svg>`; }
 const pct = (a,b) => b ? Math.round(a/b*100) : 0;
@@ -496,14 +526,38 @@ async function arrancar(){
     return;
   }
   st.user = session.user;
-  const { data:perfil, error } = await sb.from('perfiles').select('*').eq('id', st.user.id).maybeSingle();
-  if(error) return err(error);
-  st.perfil = perfil;
-  if(!perfil){ $('#pending').classList.remove('hide'); return; }
-  st.esSocio = perfil.rol==='socio'; st.esEquipo = ['socio','trabajador'].includes(perfil.rol);
+  // Velocidad: con lo guardado de la última visita se pinta al instante; los datos frescos llegan detrás.
+  let foto=null; if(!DEMO) try{ foto=JSON.parse(localStorage.getItem(claveFoto())||'null'); }catch{}
+  const pPerfil = sb.from('perfiles').select('*').eq('id', st.user.id).maybeSingle();
+  const pBase = (!foto || ['socio','trabajador'].includes(foto.perfil?.rol)) ? traerBase() : null;
+  if(foto?.perfil){
+    entrar(foto.perfil); st.equipo=foto.equipo||[]; st.clientes=foto.clientes||[]; st.miCliente=foto.miCliente||null;
+    if(st.esEquipo) ir('inicio'); else irC('c_inicio');
+  }
+  const { data:perfil, error } = await pPerfil;
+  if(error){ if(!foto) err(error); return; }
+  if(!perfil){ localStorage.removeItem(claveFoto()); $('#app').classList.add('hide'); $('#pending').classList.remove('hide'); return; }
+  if(foto?.perfil && (foto.perfil.rol!==perfil.rol || foto.perfil.cliente_id!==perfil.cliente_id)){ localStorage.removeItem(claveFoto()); return location.reload(); }
+  entrar(perfil);
+  if(st.esEquipo){
+    const antes = JSON.stringify([st.equipo, st.clientes]);
+    const b = await (pBase || traerBase()); st.equipo=b.equipo; st.clientes=b.clientes; guardarFoto();
+    if(!foto) ir('inicio');
+    else if(antes!==JSON.stringify([st.equipo, st.clientes])){ if(st.vista==='inicio') ir('inicio'); else menuEquipo(); }
+  } else {
+    const { data:c } = await sb.from('clientes').select('*').eq('id', perfil.cliente_id).maybeSingle();
+    const cambio = JSON.stringify(c)!==JSON.stringify(st.miCliente); st.miCliente=c; guardarFoto();
+    if(!foto || cambio) irC(st.vista?.startsWith('c_') ? st.vista : 'c_inicio');
+  }
+}
+function entrar(perfil){
+  st.perfil = perfil; st.esSocio = perfil.rol==='socio'; st.esEquipo = ['socio','trabajador'].includes(perfil.rol);
   $('#app').classList.remove('hide');
-  if(st.esEquipo){ await cargarBase(); ir('inicio'); }
-  else { const { data:c } = await sb.from('clientes').select('*').eq('id', perfil.cliente_id).maybeSingle(); st.miCliente=c; irC('c_inicio'); }
+}
+const claveFoto = () => 'replay-crm:'+st.user?.id;
+function guardarFoto(){
+  if(DEMO || !st.user || !st.perfil) return;
+  try{ localStorage.setItem(claveFoto(), JSON.stringify(st.esEquipo ? { perfil:st.perfil, equipo:st.equipo, clientes:st.clientes } : { perfil:st.perfil, miCliente:st.miCliente })); }catch{}
 }
 $('#bLogin').onclick = async () => {
   $('#lErr').textContent='';
@@ -528,12 +582,22 @@ $('#bSetup').onclick = async () => {
   location.reload();
 };
 
-async function cargarBase(){
+async function traerBase(){
   const [eq, cl] = await Promise.all([
     sb.from('perfiles').select('*').in('rol',['socio','trabajador']).order('created_at'),
     sb.from('clientes').select('*').order('created_at'),
   ]);
-  st.equipo = eq.data||[]; st.clientes = cl.data||[];
+  return { equipo:eq.data||[], clientes:cl.data||[] };
+}
+async function cargarBase(){ const b=await traerBase(); st.equipo=b.equipo; st.clientes=b.clientes; guardarFoto(); }
+
+/* Mientras una pantalla espera datos: barra azul arriba y la página anterior atenuada (solo si tarda). */
+let navSeq = 0;
+async function conCarga(fn){
+  const id=++navSeq, m=$('#main');
+  const t=setTimeout(()=>{ if(id===navSeq) m.classList.add('cargando'); }, 120);
+  try{ await fn(); }catch(e){ err(e); }
+  finally{ clearTimeout(t); if(id===navSeq) m.classList.remove('cargando'); }
 }
 
 /* ================= menú equipo ================= */
@@ -562,14 +626,14 @@ function abrirCliente(id, tab='tareas'){ st.cliente=id; st.tabCliente=tab; ir('c
 async function ir(v){
   if(!st.esSocio && ['nivel','equipo'].includes(v)) v='inicio';
   st.vista=v; menuEquipo();
-  try{
+  await conCarga(async()=>{
     if(v==='inicio') await vInicio();
     else if(v==='calendario') await vCalendario();
     else if(v==='clientes') st.cliente ? await vClienteDetalle() : await vClientes();
     else if(v==='contenido') await vContenido();
     else if(v==='nivel') await vNivel();
     else if(v==='equipo') await vEquipo();
-  }catch(e){ err(e); }
+  });
 }
 const selectorMes = () => `<div class="month"><button id="mPrev">${I.left.replace('<svg','<svg width="16"')}</button><span>${mesTxt(st.mes)}</span><button id="mNext">${I.right.replace('<svg','<svg width="16"')}</button></div>`;
 function enlazarMes(recargar){
@@ -666,7 +730,7 @@ function semanasHTML(tareas, filtro){
 async function vInicio(){
   const [{ data:tareas }, { data:vids }, { data:met }] = await Promise.all([
     sb.from('tareas').select('*').eq('mes', mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1))).order('created_at'),
-    sb.from('videos').select('*, comentarios(id,resuelto)').order('created_at',{ascending:false}),
+    sb.from('videos').select('*, comentarios(id,resuelto)').eq('estado','cambios').order('created_at',{ascending:false}),
     st.esSocio ? sb.from('agencia_metricas').select('*').eq('mes', mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1))).maybeSingle() : Promise.resolve({data:null}),
   ]);
   const T=tareas||[], V=vids||[];
@@ -1289,7 +1353,8 @@ function menuCliente(){
     <div class="me" style="margin-top:auto"><div class="av">${ini(st.miCliente||st.perfil)}</div><div><div class="nm">${esc(st.miCliente?.nombre||'')}</div><div class="rl">Cliente</div></div><button title="Salir" onclick="salir()">${I.out.replace('<svg','<svg width="17" height="17"')}</button></div>`;
   $('#side').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>irC(b.dataset.v));
 }
-async function irC(v){
+function irC(v){ return conCarga(()=>irCVista(v)); }
+async function irCVista(v){
   st.vista=v; menuCliente();
   if(v==='c_leads'){
     pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Leads y ventas</h2><div class="sub">Anota cada persona que te escribe y en qué termina. Así vemos juntos qué contenido te trae ventas.</div></div></div><div id="lBody"></div>`);
