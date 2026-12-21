@@ -365,6 +365,7 @@ const I = {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const PUBLICADOS = {reel:'Reels publicados',historia:'Historias publicadas',secuencia:'Secuencias de historias publicadas',publicacion:'Publicaciones publicadas',carrusel:'Carruseles publicados',anuncio:'Anuncios publicados',estrategia:'Estrategias hechas',otra:'Otras hechas'};
 const TIPOS = {reel:'Reel',historia:'Historia',secuencia:'Secuencia de historias',publicacion:'Publicación',carrusel:'Carrusel',anuncio:'Anuncio',estrategia:'Estrategia',otra:'Otra'};
 const REDES = ['Instagram','TikTok','YouTube','LinkedIn','Facebook','X','Web','Otra'];
 const ESTADOS = {libre:'Libre',en_proceso:'En proceso',hecho:'Hecho'};
@@ -1014,7 +1015,7 @@ async function vContenido(){
     <div class="head"><div><div class="crumb">Nuestra agencia · solo equipo</div><h2 class="title">Contenido de redes</h2><div class="sub">Qué subimos a los perfiles de Replay: reels, historias, secuencias y publicaciones, por semana.</div></div>
       <div class="seg" id="redes"><button data-r="" class="${!st.filtroRed?'on':''}">Todas</button>${['Instagram','TikTok','YouTube','LinkedIn'].map(r=>`<button data-r="${r}" class="${st.filtroRed===r?'on':''}">${r}</button>`).join('')}</div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:18px">
-      ${porTipo.map(x=>`<div class="card kpi"><div class="v">${x.h}<small>/${x.n}</small></div><div class="l">${TIPOS[x.k]}${x.k==='secuencia'?'':'s'} publicadas</div><div class="bar"><i style="width:${pct(x.h,x.n)}%"></i></div></div>`).join('')}
+      ${porTipo.map(x=>`<div class="card kpi"><div class="v">${x.h}<small>/${x.n}</small></div><div class="l">${PUBLICADOS[x.k]||TIPOS[x.k]+' publicado'}</div><div class="bar"><i style="width:${pct(x.h,x.n)}%"></i></div></div>`).join('')}
     </div>
     <div id="aBody"></div>`);
   $('#redes').querySelectorAll('button').forEach(b=>b.onclick=()=>{ st.filtroRed=b.dataset.r||null; ir('contenido'); });
