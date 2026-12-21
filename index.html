@@ -167,6 +167,34 @@ label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px;font-wei
 /* semanas */
 .weeks{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
 .week{border:1px solid var(--line);padding:12px;min-height:150px}
+
+/* leads y ventas */
+.lwrap{overflow-x:auto;border:1px solid var(--line)}
+.ltab{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+.ltab th{text-align:left;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.ltab td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ltab tr:last-child td{border-bottom:0}
+.ltab tr[data-l]{cursor:pointer}
+.ltab tr[data-l]:hover td{box-shadow:inset 0 1px 0 var(--line2),inset 0 -1px 0 var(--line2)}
+.ltab .s2{display:block;font-size:12px;color:var(--muted);font-weight:300;margin-top:2px}
+.ltab select{padding:5px 8px;width:auto;font-size:12px}
+.ltab .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fup{display:inline-flex;gap:3px;background:none;border:0;padding:4px 0;cursor:pointer}
+.fup i{width:9px;height:9px;border:1px solid var(--line2)}
+.fup i.on{background:var(--blue);border-color:var(--blue)}
+.st.gana{background:#fff;color:var(--n)}
+.st.pierde{box-shadow:inset 0 0 0 1px var(--line2);color:var(--muted)}
+.st.inicio{box-shadow:inset 0 0 0 1px #fff;color:#fff}
+.st.medio{background:var(--a);color:#fff}
+.etapas{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.etapas button{border:0;cursor:pointer;font:inherit;background:transparent;font-size:11.5px;padding:4px 10px}
+.etapas button.off{opacity:.35}
+.plant{display:block;border:1.5px solid var(--line2);padding:12px 14px;margin:8px 0 0;cursor:pointer;color:#fff;font-weight:700}
+.plant.on{border-color:var(--blue);box-shadow:inset 3px 0 0 var(--blue)}
+.plant span{display:block;font-size:12px;color:var(--muted);font-weight:300;margin-top:3px}
+.barras .li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.barras .li:last-child{border-bottom:0}
+.barras .li b{margin-left:auto;font-variant-numeric:tabular-nums}
 .week.now{border:1.5px solid var(--a)}
 .week h4{margin:0 2px 12px;font-size:12px;color:var(--muted);font-weight:300;display:flex;justify-content:space-between;align-items:center}
 .week h4 b{color:#fff;font-size:13px;font-weight:700}
@@ -832,14 +860,15 @@ async function vClienteDetalle(){
         ${st.esSocio?`<button class="btn ghost" id="bEditC">${I.edit} Editar</button>`:''}
       </div>
     </div>
-    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['videos',I.video,'Videos y revisiones'],...(st.esSocio?[['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
+    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['videos',I.video,'Videos y revisiones'],...(st.esSocio?[['leads',I.chart,'Leads y ventas'],['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
     <div id="cBody"></div>`);
   $('#bVolver').onclick=e=>{ e.preventDefault(); st.cliente=null; ir('clientes'); };
   $('#bEditC')?.addEventListener('click', ()=>editarCliente(c));
   $('#main').querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ st.tabCliente=b.dataset.t; ir('clientes'); });
-  if(st.tabCliente==='tareas') await tabTareas({ambito:'cliente', cliente_id:c.id}, '#cBody', ()=>ir('clientes'));
-  else if(st.tabCliente==='videos') await tabVideos(c);
-  else if(st.esSocio) await tabAcceso(c);
+  if(st.tabCliente==='videos') await tabVideos(c);
+  else if(st.tabCliente==='leads' && st.esSocio) await tabLeads(c, '#cBody', ()=>ir('clientes'));
+  else if(st.tabCliente==='acceso' && st.esSocio) await tabAcceso(c);
+  else await tabTareas({ambito:'cliente', cliente_id:c.id}, '#cBody', ()=>ir('clientes'));
 }
 async function tabTareas(filtro, dentro, recargar){
   let q = sb.from('tareas').select('*').eq('mes', mesISO(st.mes)).order('created_at');
@@ -1106,18 +1135,167 @@ async function vEquipo(){
   $('#main').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>quitarCuenta(T.find(p=>p.id===b.dataset.del), async()=>{ await cargarBase(); ir('equipo'); }));
 }
 
+/* ================= LEADS Y VENTAS (solo socios y el propio cliente) ================= */
+const PLANTILLAS = {
+  llamada:{ nombre:'Venta con llamada o visita', para:'Coaches, infoproductores, asesores financieros, abogados, contadores, psicólogos, inmobiliarias, concesionarias', gana:'cerrado',
+    etapas:{interesado:'Interesado',calificado:'Calificado',agendado:'Agendado',cerrado:'Cerrado',no_cerrado:'No cerrado',no_califica:'No califica'} },
+  chat:{ nombre:'Venta por chat', para:'Nutricionistas, academias, gimnasios, e-commerce', gana:'compro',
+    etapas:{consulta:'Consulta',info_enviada:'Info o precio enviado',compro:'Compró',no_compro:'No compró'} },
+  reservas:{ nombre:'Reservas', para:'Restaurantes, turismo y hoteles', gana:'vino',
+    etapas:{consulta:'Consulta',reservo:'Reservó',vino:'Vino',no_vino:'No vino'} },
+};
+const ETAPA_TXT = Object.assign({}, ...Object.values(PLANTILLAS).map(p=>p.etapas));
+const PERDIDAS = ['no_cerrado','no_califica','no_compro','no_vino'];
+const RED_LEAD = ['Instagram','TikTok','WhatsApp','Web','Referido','Anuncio','Otra'];
+const finMes = d => mesISO(new Date(d.getFullYear(), d.getMonth()+1, 1));
+const fechaCorta = f => { const [,m,d]=String(f).split('-'); return `${+d} ${MESES[+m-1].slice(0,3)}`; };
+const dinero = n => '$ '+new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(Number(n||0));
+const hoyISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const plantillaDe = c => PLANTILLAS[c?.plantilla_leads] || PLANTILLAS.llamada;
+function claseEtapa(c, e){ const P=plantillaDe(c); if(e===P.gana) return 'gana'; if(PERDIDAS.includes(e)) return 'pierde'; return e===Object.keys(P.etapas)[0] ? 'inicio' : 'medio'; }
+const puntos = n => [1,2,3,4,5,6].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('');
+
+async function tabLeads(c, dentro, recargar){
+  const P = plantillaDe(c), campos = c.campos_leads||[];
+  const [{ data:ls, error }, { data:vids }] = await Promise.all([
+    sb.from('leads').select('*').eq('cliente_id', c.id).gte('fecha', mesISO(st.mes)).lt('fecha', finMes(st.mes)).order('fecha',{ascending:false}),
+    sb.from('videos').select('id,titulo').eq('cliente_id', c.id).order('created_at',{ascending:false}),
+  ]);
+  if(error){
+    // Mientras no se aplique servidor/leads.sql en Supabase, la tabla no existe: avisamos en vez de fallar.
+    if(['42P01','PGRST205','PGRST200'].includes(error.code) || /leads/.test(error.message||'')){ $(dentro).innerHTML='<div class="empty">Este apartado se está preparando. Muy pronto podrás anotar aquí tus leads y ventas.</div>'; return; }
+    throw error;
+  }
+  const L=ls||[], V=vids||[];
+  const ganados=L.filter(l=>l.etapa===P.gana), perdidos=L.filter(l=>PERDIDAS.includes(l.etapa));
+  const fact=ganados.reduce((a,l)=>a+Number(l.monto||0),0);
+  const origen = l => l.video_id ? (V.find(v=>v.id===l.video_id)?.titulo||'Video del CRM') : (l.contenido||'');
+  const cuenta = (arr, k) => Object.entries(arr.reduce((o,l)=>{ const x=k(l); if(x) o[x]=(o[x]||0)+1; return o; },{})).sort((a,b)=>b[1]-a[1]);
+  const porRed=cuenta(L,l=>l.red), top=cuenta(ganados,origen).slice(0,5);
+  const f = st.lfiltro && L.some(l=>l.etapa===st.lfiltro) ? st.lfiltro : null;
+  const vis = f ? L.filter(l=>l.etapa===f) : L;
+  $(dentro).innerHTML = `
+    <div class="head" style="margin-bottom:16px;align-items:center">
+      <div class="small">${esc(P.nombre)} · ${mesTxt(st.mes)}</div>
+      <div class="row">${selectorMes()}${st.esSocio?`<button class="btn ghost" id="lAjustes">${I.gear} Cómo vende</button>`:''}<button class="btn" id="lNuevo">${I.plus} Nuevo lead</button></div>
+    </div>
+    <div class="grid g4" style="margin-bottom:16px">
+      <div class="card kpi"><div class="ic">${I.users}</div><div class="v">${L.length}</div><div class="l">Leads del mes</div></div>
+      <div class="card kpi"><div class="ic">${I.free}</div><div class="v">${L.length-ganados.length-perdidos.length}</div><div class="l">En proceso</div></div>
+      <div class="card kpi ok"><div class="ic">${I.check}</div><div class="v">${ganados.length} <small>· ${pct(ganados.length,L.length)}%</small></div><div class="l">${P.etapas[P.gana]} · % del total</div></div>
+      <div class="card kpi"><div class="ic">${I.chart}</div><div class="v">${dinero(fact)}</div><div class="l">Vendido en el mes</div></div>
+    </div>
+    ${L.length?`<div class="etapas">${Object.entries(P.etapas).map(([k,t])=>{ const n=L.filter(l=>l.etapa===k).length; return `<button class="st ${claseEtapa(c,k)} ${f&&f!==k?'off':''}" data-f="${k}">${t} · ${n}</button>`; }).join('')}${f?'<button class="st pierde" data-f="">Ver todos</button>':''}</div>
+    <div class="lwrap"><table class="ltab">
+      <thead><tr><th>Fecha</th><th>Lead</th><th>Red</th><th>Contenido que lo trajo</th>${campos.map(x=>`<th>${esc(x)}</th>`).join('')}<th>Etapa</th><th>Seguimientos</th><th class="num">Monto</th></tr></thead>
+      <tbody>${vis.map(l=>`<tr data-l="${l.id}">
+        <td style="white-space:nowrap">${fechaCorta(l.fecha)}</td>
+        <td>${esc(l.nombre||'Sin nombre')}${l.contacto?`<span class="s2">${esc(l.contacto)}</span>`:''}</td>
+        <td>${l.red?`<span class="pill">${esc(l.red)}</span>`:''}</td>
+        <td>${esc(origen(l))||'<span class="s2">—</span>'}</td>
+        ${campos.map(x=>`<td>${esc(l.extra?.[x]||'')}</td>`).join('')}
+        <td><select data-et="${l.id}">${Object.entries(P.etapas).map(([k,t])=>`<option value="${k}" ${l.etapa===k?'selected':''}>${t}</option>`).join('')}${P.etapas[l.etapa]?'':`<option selected>${esc(ETAPA_TXT[l.etapa]||l.etapa)}</option>`}</select></td>
+        <td><button class="fup" data-fup="${l.id}" title="${l.seguimientos||0} de 6 · clic para sumar uno" aria-label="${l.seguimientos||0} de 6 seguimientos">${puntos(l.seguimientos||0)}</button></td>
+        <td class="num">${l.monto!=null?dinero(l.monto):'<span class="s2">—</span>'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3 class="blk" style="margin-bottom:8px">De dónde llegan</h3><div class="barras">${porRed.map(([r,n])=>`<div class="li">${esc(r)}<b>${n}</b></div>`).join('')||'<div class="small">—</div>'}</div></div>
+      <div class="card"><h3 class="blk" style="margin-bottom:8px">Contenido que más vende</h3><div class="barras">${top.map(([t,n])=>`<div class="li">${esc(t)}<b>${n} ${n===1?'venta':'ventas'}</b></div>`).join('')||'<div class="small">Cuando una venta tenga su contenido marcado, aparece aquí.</div>'}</div></div>
+    </div>`
+    :`<div class="empty">Todavía no hay leads en ${mesTxt(st.mes)}. Anota el primero con “Nuevo lead”.</div>`}`;
+  enlazarMes(recargar);
+  const raiz=$(dentro);
+  $('#lNuevo').onclick=()=>editarLead(c, {}, V, recargar);
+  $('#lAjustes')?.addEventListener('click', ()=>ajustesLeads(c, recargar));
+  raiz.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ st.lfiltro=b.dataset.f||null; recargar(); });
+  raiz.querySelectorAll('tr[data-l]').forEach(tr=>tr.onclick=e=>{ if(e.target.closest('select,.fup')) return; editarLead(c, L.find(l=>l.id===tr.dataset.l), V, recargar); });
+  raiz.querySelectorAll('[data-et]').forEach(s=>s.onchange=async()=>{
+    const l=L.find(x=>x.id===s.dataset.et); const r=await sb.from('leads').update({ etapa:s.value }).eq('id', l.id); if(r.error) return err(r.error);
+    l.etapa=s.value; if(s.value===P.gana && l.monto==null){ toast('Venta anotada: pon el monto'); return editarLead(c, l, V, recargar); }
+    recargar();
+  });
+  raiz.querySelectorAll('[data-fup]').forEach(b=>b.onclick=async()=>{
+    const l=L.find(x=>x.id===b.dataset.fup); const n=(l.seguimientos||0)>=6?0:(l.seguimientos||0)+1;
+    const r=await sb.from('leads').update({ seguimientos:n }).eq('id', l.id); if(r.error) return err(r.error); recargar();
+  });
+}
+function editarLead(c, l, V, recargar){
+  const P=plantillaDe(c), campos=c.campos_leads||[], nuevo=!l.id;
+  const etapa = l.etapa && P.etapas[l.etapa] ? l.etapa : Object.keys(P.etapas)[0];
+  modal(`<h3>${nuevo?'Nuevo lead':'Editar lead'}</h3><p class="small">Anota de dónde llegó y en qué terminó. Así vemos qué contenido vende.</p>
+    <div class="grid g2" style="gap:0 14px;grid-template-columns:1fr 1fr">
+      <div><label>Nombre</label><input id="lN" value="${esc(l.nombre||'')}" placeholder="Ej: Martina Gómez"></div>
+      <div><label>Contacto</label><input id="lC" value="${esc(l.contacto||'')}" placeholder="@usuario o WhatsApp"></div>
+      <div><label>Fecha</label><input id="lF" type="date" value="${esc(l.fecha||hoyISO())}"></div>
+      <div><label>Red</label><select id="lR"><option value="">—</option>${RED_LEAD.map(r=>`<option ${l.red===r?'selected':''}>${r}</option>`).join('')}</select></div>
+    </div>
+    <label>Contenido que lo trajo</label>
+    <select id="lV"><option value="">${V.length?'Ninguno de los videos del CRM':'—'}</option>${V.map(v=>`<option value="${v.id}" ${l.video_id===v.id?'selected':''}>${esc(v.titulo)}</option>`).join('')}</select>
+    <input id="lT" style="margin-top:8px" value="${esc(l.contenido||'')}" placeholder="O escríbelo: link del post, “historia con encuesta”, “referido”…">
+    ${campos.map((x,i)=>`<label>${esc(x)}</label><input id="lX${i}" value="${esc(l.extra?.[x]||'')}">`).join('')}
+    <div class="grid" style="gap:0 14px;grid-template-columns:1fr 1fr 1fr">
+      <div><label>Etapa</label><select id="lE">${Object.entries(P.etapas).map(([k,t])=>`<option value="${k}" ${etapa===k?'selected':''}>${t}</option>`).join('')}</select></div>
+      <div><label>Seguimientos hechos</label><select id="lS">${[0,1,2,3,4,5,6].map(n=>`<option ${Number(l.seguimientos||0)===n?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div><label>Monto de la venta</label><input id="lM" type="number" min="0" step="1" value="${l.monto??''}" placeholder="Solo si compró"></div>
+    </div>
+    <label>Notas</label><textarea id="lO" rows="2">${esc(l.notas||'')}</textarea>
+    <div class="acts"><div>${nuevo?'':'<button class="btn danger" id="lDel">Borrar</button>'}</div><div class="row"><button class="btn ghost" id="lX">Cancelar</button><button class="btn" id="lOk">${nuevo?'Guardar lead':'Guardar'}</button></div></div>`,
+  (ov,cerrar)=>{
+    const g=s=>ov.querySelector(s);
+    g('#lX').onclick=cerrar;
+    g('#lOk').onclick=async()=>{
+      const m=g('#lM').value.trim();
+      const fila={ nombre:g('#lN').value.trim()||null, contacto:g('#lC').value.trim()||null, fecha:g('#lF').value||hoyISO(), red:g('#lR').value||null,
+        video_id:g('#lV').value||null, contenido:g('#lT').value.trim()||null, etapa:g('#lE').value, seguimientos:Number(g('#lS').value),
+        monto: m===''?null:Math.max(0,Number(m)), notas:g('#lO').value.trim()||null,
+        extra: Object.fromEntries(campos.map((x,i)=>[x, g('#lX'+i).value.trim()]).filter(([,v])=>v)) };
+      if(!fila.nombre && !fila.contacto) return toast('Pon al menos el nombre o el contacto');
+      g('#lOk').disabled=true;
+      const r = nuevo ? await sb.from('leads').insert({ ...fila, cliente_id:c.id }) : await sb.from('leads').update(fila).eq('id', l.id);
+      if(r.error){ g('#lOk').disabled=false; return err(r.error); }
+      cerrar(); toast(nuevo?'Lead guardado':'Cambios guardados');
+      const d=new Date(fila.fecha+'T12:00'); st.mes=new Date(d.getFullYear(), d.getMonth(), 1); recargar();
+    };
+    g('#lDel')?.addEventListener('click', async()=>{ if(!confirm('¿Borrar este lead? No se puede deshacer.')) return;
+      const r=await sb.from('leads').delete().eq('id', l.id); if(r.error) return err(r.error); cerrar(); toast('Lead borrado'); recargar(); });
+    setTimeout(()=>g('#lN').focus(),50);
+  });
+}
+function ajustesLeads(c, recargar){
+  let elegida = c.plantilla_leads || 'llamada';
+  const campos = c.campos_leads||[];
+  modal(`<h3>Cómo vende ${esc(c.nombre)}</h3><p class="small">Elige las etapas que usa este cliente. Puedes cambiarlo cuando quieras; los leads no se borran.</p>
+    ${Object.entries(PLANTILLAS).map(([k,p])=>`<div class="plant ${elegida===k?'on':''}" data-p="${k}">${p.nombre}<span>${Object.values(p.etapas).join(' → ')}</span><span>${p.para}</span></div>`).join('')}
+    <label style="margin-top:18px">Datos propios de este cliente (opcional, hasta 2)</label>
+    <div class="grid" style="gap:8px;grid-template-columns:1fr 1fr"><input id="aX0" value="${esc(campos[0]||'')}" placeholder="Ej: Tipo de propiedad"><input id="aX1" value="${esc(campos[1]||'')}" placeholder="Ej: Presupuesto"></div>
+    <div class="acts"><div></div><div class="row"><button class="btn ghost" id="aX">Cancelar</button><button class="btn" id="aOk">Guardar</button></div></div>`,
+  (ov,cerrar)=>{
+    ov.querySelectorAll('[data-p]').forEach(d=>d.onclick=()=>{ elegida=d.dataset.p; ov.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on', x===d)); });
+    ov.querySelector('#aX').onclick=cerrar;
+    ov.querySelector('#aOk').onclick=async()=>{
+      const nuevos=[ov.querySelector('#aX0').value.trim(), ov.querySelector('#aX1').value.trim()].filter(Boolean);
+      const r=await sb.from('clientes').update({ plantilla_leads:elegida, campos_leads:nuevos }).eq('id', c.id); if(r.error) return err(r.error);
+      Object.assign(c, { plantilla_leads:elegida, campos_leads:nuevos }); st.lfiltro=null; await cargarBase(); cerrar(); toast('Guardado'); recargar();
+    };
+  });
+}
+
 /* ================= PORTAL DEL CLIENTE ================= */
 function menuCliente(){
   const n=(v,icon,txt)=>`<button class="nav ${st.vista===v?'on':''}" data-v="${v}">${icon}<span>${txt}</span></button>`;
   $('#side').innerHTML = `
     <div class="brand"><img src="logo.png" alt=""><b>replay<i>.</i></b></div>
     <div class="sec">Tu panel</div>
-    ${n('c_inicio',I.home,'Inicio')}${n('c_videos',I.video,'Mis videos')}${n('c_progreso',I.list,'Progreso del mes')}
+    ${n('c_inicio',I.home,'Inicio')}${n('c_videos',I.video,'Mis videos')}${n('c_leads',I.chart,'Leads y ventas')}${n('c_progreso',I.list,'Progreso del mes')}
     <div class="me" style="margin-top:auto"><div class="av">${ini(st.miCliente||st.perfil)}</div><div><div class="nm">${esc(st.miCliente?.nombre||'')}</div><div class="rl">Cliente</div></div><button title="Salir" onclick="salir()">${I.out.replace('<svg','<svg width="17" height="17"')}</button></div>`;
   $('#side').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>irC(b.dataset.v));
 }
 async function irC(v){
   st.vista=v; menuCliente();
+  if(v==='c_leads'){
+    pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Leads y ventas</h2><div class="sub">Anota cada persona que te escribe y en qué termina. Así vemos juntos qué contenido te trae ventas.</div></div></div><div id="lBody"></div>`);
+    try{ await tabLeads(st.miCliente, '#lBody', ()=>irC('c_leads')); }catch(e){ err(e); }
+    return;
+  }
   const [{ data:vids }, { data:prog }] = await Promise.all([
     sb.from('videos').select('*, comentarios(id,resuelto)').order('created_at',{ascending:false}),
     sb.rpc('progreso_cliente', { p_mes: mesISO(st.mes) }),
@@ -1154,9 +1332,21 @@ async function irC(v){
 function demoClient(modo){
   const m = mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1)), pm = mesISO(new Date(hoy.getFullYear(),hoy.getMonth()-1,1)), s=semHoy;
   const id=()=>Math.random().toString(36).slice(2);
+  const dia = n => { const d=Math.max(1, Math.min(hoy.getDate(), n*3)); return `${m.slice(0,8)}${String(d).padStart(2,'0')}`; };
   const DB = {
     perfiles:[{id:'u1',usuario:'bryan',nombre:'Bryan',rol:'socio',created_at:'1'},{id:'u2',usuario:'marcos',nombre:'Marcos',rol:'socio',created_at:'2'},{id:'u3',usuario:'leo',nombre:'Leo',rol:'trabajador',created_at:'3'},{id:'k1',usuario:'clinica.sol',nombre:'Clínica Sol',rol:'cliente',cliente_id:'c1',created_at:'4'}],
-    clientes:[{id:'c1',nombre:'Clínica Dental Sol',descripcion:'12 reels/mes + anuncios',activo:true,created_at:'1'},{id:'c2',nombre:'Laura Coach',descripcion:'Marca personal · lanzamiento',activo:true,created_at:'2'},{id:'c3',nombre:'Gym Box 21',descripcion:'Contenido + captación',activo:true,created_at:'3'}],
+    clientes:[{id:'c1',nombre:'Clínica Dental Sol',descripcion:'12 reels/mes + anuncios',activo:true,created_at:'1',plantilla_leads:'llamada',campos_leads:['Tratamiento']},{id:'c2',nombre:'Laura Coach',descripcion:'Marca personal · lanzamiento',activo:true,created_at:'2',plantilla_leads:'llamada',campos_leads:[]},{id:'c3',nombre:'Gym Box 21',descripcion:'Contenido + captación',activo:true,created_at:'3',plantilla_leads:'chat',campos_leads:[]}],
+    leads:[
+      ['c1',1,'Martina Gómez','@martigomez','Instagram','v2',null,'cerrado',2,850,'Ortodoncia invisible'],
+      ['c1',2,'Lucas Pérez','+54 9 11 5555 0101','WhatsApp','v1',null,'agendado',1,null,'Blanqueamiento'],
+      ['c1',3,'Sofía Ruiz','@sofiruiz','Instagram','v1',null,'cerrado',3,320,'Blanqueamiento'],
+      ['c1',4,'Diego Torres','@dtorres','TikTok',null,'Reel de limpieza dental','interesado',0,null,''],
+      ['c1',5,'Carla Méndez','@carlamendez','Instagram','v2',null,'calificado',1,null,'Ortodoncia invisible'],
+      ['c1',6,'Pablo Díaz','@pablod','Instagram',null,'Historia con encuesta','no_califica',0,null,''],
+      ['c1',7,'Ana López','+54 9 11 5555 0199','Referido',null,'Paciente que la recomendó','no_cerrado',4,null,'Implantes'],
+      ['c3',2,'Tomás Vera','@tomasvera','Instagram',null,'Reel de entrenamiento','compro',1,45,''],
+      ['c3',4,'Julia Sosa','+54 9 11 5555 0144','WhatsApp',null,null,'info_enviada',2,null,''],
+    ].map(([c,d,n,ct,red,v,cont,e,s,mo,tr],i)=>({id:'l'+i,cliente_id:c,fecha:dia(d),nombre:n,contacto:ct,red,video_id:v,contenido:cont,etapa:e,seguimientos:s,monto:mo,extra:tr?{Tratamiento:tr}:{},notas:null,created_at:String(i)})),
     tareas:[
       ['c1',s,'Editar 3 reels de tratamientos','reel','Instagram','en_proceso','u1'],['c1',s,'Guion anuncio de Navidad','anuncio',null,'libre',null],['c1',Math.max(1,s-1),'Grabación mensual','estrategia',null,'hecho','u2'],['c1',Math.min(5,s+1),'Secuencia de historias promo','secuencia','Instagram','libre',null],
       ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Reel de lanzamiento','reel','TikTok','en_proceso','u2'],['c2',Math.min(5,s+1),'Email de bienvenida','estrategia',null,'libre',null],
@@ -1171,8 +1361,9 @@ function demoClient(modo){
   const pk = t => t==='invitaciones'?'email':t==='agencia_metricas'?'mes':'id';
   const user = modo==='cliente' ? {id:'k1'} : modo==='trabajador' ? {id:'u3'} : {id:'u1'};
   const visible = (t, rows) => {
+    if(t==='leads' && modo==='trabajador') return [];
     if(modo!=='cliente') return rows;
-    if(t==='videos') return rows.filter(v=>v.cliente_id==='c1');
+    if(t==='videos' || t==='leads') return rows.filter(v=>v.cliente_id==='c1');
     if(t==='clientes') return rows.filter(c=>c.id==='c1');
     if(t==='perfiles') return rows.filter(p=>p.id==='k1');
     return rows;
@@ -1181,7 +1372,7 @@ function demoClient(modo){
     let op='select', payload=null, filters=[], single=false, order=null, withCom=false;
     const b = {
       select(sel=''){ withCom=String(sel).includes('comentarios('); return b; },
-      eq(k,v){ filters.push(r=>r[k]===v); return b; }, in(k,arr){ filters.push(r=>arr.includes(r[k])); return b; },
+      eq(k,v){ filters.push(r=>r[k]===v); return b; }, gte(k,v){ filters.push(r=>r[k]>=v); return b; }, lt(k,v){ filters.push(r=>r[k]<v); return b; }, in(k,arr){ filters.push(r=>arr.includes(r[k])); return b; },
       order(k,o={}){ order=[k,o.ascending!==false]; return b; },
       limit(){ return b; }, maybeSingle(){ single=true; return b; }, single(){ single=true; return b; }, ilike(k,v){ filters.push(r=>String(r[k]).toLowerCase()===String(v).toLowerCase()); return b; },
       insert(p){ op='insert'; payload=p; return b; }, update(p){ op='update'; payload=p; return b; },
