@@ -655,7 +655,7 @@ async function vInicio(){
     <div class="hero">
       <div class="small">${fecha[0].toUpperCase()+fecha.slice(1)}</div>
       <h2>${saludo()}, ${esc(st.perfil.nombre||'')} 👋</h2>
-      <p>Semana ${semHoy} de ${MESES[hoy.getMonth()]}. Esto es lo que tienen entre manos.</p>
+      <p>Semana ${semHoy} de ${MESES[hoy.getMonth()]}. Esto es lo que ${st.esSocio?'tienen':'tienes'} entre manos.</p>
       <div class="chips"><span class="chip"><span class="d"></span>${st.clientes.filter(c=>c.activo).length} clientes activos</span><span class="chip">${T.filter(t=>t.estado==='hecho').length}/${T.length} tareas del mes hechas</span>${st.esSocio?`<span class="chip">Nivel ${niv.n} · ${niv.nombre}</span>`:''}</div>
     </div>
     <div class="grid g4" style="margin-bottom:18px">
