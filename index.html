@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Seguridad (Marcos, 23/12): el navegador solo carga y manda datos a los sitios de esta lista. Si se suma un servicio externo, agregarlo aquí o no carga. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src https://mrjaptawbqmtjubreclr.supabase.co; connect-src 'self' https://mrjaptawbqmtjubreclr.supabase.co; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
 <title>Replay · CRM</title>
 <link rel="icon" href="avatar.png">
-<!-- Velocidad (Marcos, 21/12): abrir antes las conexiones y bajar la librería de Supabase en un solo archivo. -->
+<!-- Velocidad (Marcos, 21/12): abrir antes las conexiones. La librería de Supabase está copiada en esta carpeta (23/12): si el sitio de origen se cae o lo hackean, el CRM sigue igual. -->
 <link rel="preconnect" href="https://mrjaptawbqmtjubreclr.supabase.co" crossorigin>
-<link rel="preconnect" href="https://esm.sh" crossorigin>
-<link rel="modulepreload" href="https://esm.sh/@supabase/supabase-js@2.121.0/es2022/supabase-js.bundle.mjs" crossorigin>
+<link rel="modulepreload" href="./supabase-2.121.0.js">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Plus+Jakarta+Sans:wght@300;700&display=swap" rel="stylesheet">
@@ -367,7 +370,10 @@ tr:last-child td{border-bottom:0}
 </div>
 
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.121.0/es2022/supabase-js.bundle.mjs';
+import { createClient } from './supabase-2.121.0.js';
+
+/* Que nadie pueda meter el CRM dentro de otra página para engañar a quien lo usa */
+if(window.top !== window.self){ document.documentElement.innerHTML=''; throw new Error('El CRM no se abre dentro de otra página'); }
 
 const SUPABASE_URL = 'https://mrjaptawbqmtjubreclr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_muOzNAxN_e-IGiAj1LcQPw_eqeKfVOX';
@@ -525,6 +531,44 @@ async function quitarCuenta(p, recargar){
   if(!confirm(`¿Quitar la cuenta de ${p.nombre}? Ya no podrá entrar.`)) return;
   if(!await accesos('quitar',{ id:p.id })) return;
   toast('Cuenta quitada'); recargar();
+}
+
+/* ================= copia de seguridad (solo socios) =================
+   Baja todos los datos del CRM en un archivo. No incluye las claves (nadie puede leerlas) ni los videos. */
+const TABLAS_COPIA = ['clientes','perfiles','tareas','videos','comentarios','agencia_metricas','leads','solicitudes'];
+const claveCopia = () => 'copia-crm:'+st.user.id;
+async function leerTodo(tabla){
+  const filas=[], paso=1000, orden=tabla==='agencia_metricas'?'mes':'id';
+  for(let i=0;;i+=paso){
+    const { data, error } = await sb.from(tabla).select('*').order(orden).range(i, i+paso-1);
+    if(error){ if(['42P01','PGRST205'].includes(error.code)) return null; throw error; }
+    filas.push(...data); if(DEMO || data.length<paso) return filas;
+  }
+}
+async function descargarCopia(){
+  CACHE.clear();
+  const datos={}, faltan=[];
+  for(const t of TABLAS_COPIA){ const f=await leerTodo(t); if(f) datos[t]=f; else faltan.push(t); }
+  const filas=Object.fromEntries(Object.entries(datos).map(([t,f])=>[t,f.length]));
+  const texto=JSON.stringify({ sistema:'Replay CRM', demo:!!DEMO, fecha:new Date().toISOString(), filas, tablas_sin_crear:faltan, datos }, null, 1);
+  const a=document.createElement('a'), d=new Date();
+  a.href=URL.createObjectURL(new Blob([texto],{type:'application/json'}));
+  a.download=`replay-crm-copia-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}${DEMO?'-demo':''}.json`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
+  if(!DEMO) localStorage.setItem(claveCopia(), String(Date.now()));
+  return Object.values(filas).reduce((x,y)=>x+y,0);
+}
+function tarjetaCopia(){
+  const u=+localStorage.getItem(claveCopia())||0, dias=u?Math.floor((Date.now()-u)/864e5):null;
+  const txt=dias===null?'Todavía no bajaste ninguna copia en este navegador.':dias===0?'Última copia en este navegador: hoy.':`Última copia en este navegador: hace ${dias} día${dias===1?'':'s'}.`;
+  return `<div class="card" style="margin-top:14px"><div class="blkhead"><h3 class="blk">${I.free} Copia de seguridad</h3><button class="btn sm" id="bCopia">Descargar copia</button></div>
+    <p class="small" style="margin:0">${txt} Trae clientes, tareas, comentarios, métricas y leads (no los videos ni las claves). Tiene datos privados: guárdala en un lugar seguro y no la envíes por chat.</p></div>`;
+}
+function enlazarCopia(){
+  const b=$('#bCopia'); if(!b) return;
+  b.onclick=async()=>{ b.disabled=true; b.textContent='Preparando…';
+    try{ const n=await descargarCopia(); toast(`Copia descargada: ${n} registros`); await ir('equipo'); }
+    catch(e){ err(e); b.disabled=false; b.textContent='Descargar copia'; } };
 }
 
 /* ================= arranque ================= */
@@ -1192,8 +1236,8 @@ async function vEquipo(){
       ${grupo('socio', `${I.key} Socios`, 'Ven y editan todo: dinero, clientes, cuentas.')}
       ${grupo('trabajador', `${I.users} Trabajadores`, 'Calendario, tareas, videos y redes. Sin dinero ni cuentas.')}
       ${grupo('cliente', `${I.video} Clientes`, 'Solo sus videos y su progreso.')}
-    </div>`);
-  enlazarGen($('#main'));
+    </div>${tarjetaCopia()}`);
+  enlazarGen($('#main')); enlazarCopia();
   $('#pRol').onchange=e=>$('#pCliBox').classList.toggle('hide', e.target.value!=='cliente');
   $('#pOk').onclick=async()=>{ const nombre=$('#pNom').value.trim(), rol=$('#pRol').value, password=$('#pP').value.trim(), cliente_id=rol==='cliente'?$('#pCli').value:null;
     if(!nombre) return toast('Pon su nombre'); if(password.length<8) return toast('La clave necesita 8 caracteres o más');
@@ -1451,11 +1495,12 @@ function demoClient(modo){
       select(sel=''){ withCom=String(sel).includes('comentarios('); return b; },
       eq(k,v){ filters.push(r=>r[k]===v); return b; }, gte(k,v){ filters.push(r=>r[k]>=v); return b; }, lt(k,v){ filters.push(r=>r[k]<v); return b; }, in(k,arr){ filters.push(r=>arr.includes(r[k])); return b; },
       order(k,o={}){ order=[k,o.ascending!==false]; return b; },
-      limit(){ return b; }, maybeSingle(){ single=true; return b; }, single(){ single=true; return b; }, ilike(k,v){ filters.push(r=>String(r[k]).toLowerCase()===String(v).toLowerCase()); return b; },
+      limit(){ return b; }, range(){ return b; }, maybeSingle(){ single=true; return b; }, single(){ single=true; return b; }, ilike(k,v){ filters.push(r=>String(r[k]).toLowerCase()===String(v).toLowerCase()); return b; },
       insert(p){ op='insert'; payload=p; return b; }, update(p){ op='update'; payload=p; return b; },
       upsert(p){ op='upsert'; payload=p; return b; }, delete(){ op='delete'; return b; },
       then(res){
-        const T=DB[t]; let rows=visible(t,T).filter(r=>filters.every(f=>f(r)));
+        const T=DB[t]; if(!T) return res({ data:null, error:{ code:'PGRST205', message:'Tabla sin crear' } });
+        let rows=visible(t,T).filter(r=>filters.every(f=>f(r)));
         if(op==='insert'){ const nuevos=[].concat(payload).map(p=>({id:id(),created_at:new Date().toISOString(),...(t==='clientes'?{activo:true}:{}),...p})); T.push(...nuevos); return res({data: single?nuevos[0]:nuevos, error:null}); }
         if(op==='update'){ rows.forEach(r=>Object.assign(r,payload)); return res({data:null,error:null}); }
         if(op==='delete'){ DB[t]=T.filter(r=>!rows.includes(r)); return res({data:null,error:null}); }
