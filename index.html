@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Seguridad (Marcos, 23/12): el navegador solo carga y manda datos a los sitios de esta lista. Si se suma un servicio externo, agregarlo aquí o no carga. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src https://mrjaptawbqmtjubreclr.supabase.co; connect-src 'self' https://mrjaptawbqmtjubreclr.supabase.co; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://mrjaptawbqmtjubreclr.supabase.co; media-src blob: https://mrjaptawbqmtjubreclr.supabase.co; connect-src 'self' https://mrjaptawbqmtjubreclr.supabase.co; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>Replay · CRM</title>
@@ -97,6 +97,16 @@ h3.blk svg{width:16px;height:16px;color:var(--a2)}
 .zona.encima{border-color:var(--a);background:var(--a);color:#fff}
 .zona.alta{flex-direction:column;justify-content:center;text-align:center;min-height:150px;margin:14px 0}
 .zona input,.zona span{pointer-events:none}
+.cats{gap:8px}
+.thumb .pl.im svg{margin-left:0}
+.player img{width:100%;max-height:68vh;object-fit:contain;display:block;background:#000}
+.tiras{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line2)}
+#rZona{margin-top:0}
+#rTiras{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;flex:1}
+.tira{position:relative;width:36px;height:36px;background:none;border:1px solid var(--line2);color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.tira:hover{border-color:#fff}.tira.on{background:#fff;color:#050505;border-color:#fff}
+.tira i{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;background:var(--a);color:#fff;font-style:normal;font-size:10px;line-height:16px}
+.tiras .btn:disabled{opacity:.3;cursor:default}
 .btn.danger{background:transparent;box-shadow:inset 0 0 0 1.5px #FF5A5A;color:#FF7A7A}
 .btn.danger:hover{background:#FF5A5A;color:#fff}
 input,select,textarea{background:var(--n);border:1.5px solid var(--line2);border-radius:0;padding:10px 12px;width:100%;outline:none;transition:border-color .15s;font-weight:700;color:#fff}
@@ -430,6 +440,8 @@ const I = {
   rocket: ic('<path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2"/><path d="M14.5 4.5C17 2 21 3 21 3s1 4-1.5 6.5L13 16l-5-5 6.5-6.5z"/><path d="M8 11H4l3-3h4M13 16v4l3-3v-4"/>'),
   chart: ic('<path d="M4 20V4"/><path d="M4 20h16"/><path d="m7 15 4-4 3 3 5-6"/>'),
   gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  slides: ic('<rect x="3" y="4" width="12" height="16"/><path d="M18 6v12M21 8v8"/>'),
+  imagen: ic('<rect x="3" y="4" width="18" height="16"/><path d="m3 16 5-5 5 5 3-3 5 5"/>'),
   video: ic('<rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="m16.5 10 5-3v10l-5-3"/>'),
   check: ic('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   plus: ic('<path d="M12 5v14M5 12h14"/>'),
@@ -552,7 +564,7 @@ function enlazarGen(raiz){ raiz.querySelectorAll('[data-gen]').forEach(b=>b.oncl
 function mostrarAcceso({ nombre, password, rol='cliente', titulo='Acceso creado' }){
   const web = location.href.split('?')[0].split('#')[0];
   const intro = rol==='cliente' ? 'Ya tienes acceso a tu panel de Replay 🎬' : 'Ya tienes tu cuenta en el CRM de Replay 🚀';
-  const msg = `¡Hola ${nombre}! ${intro}\n\nEntra aquí: ${web}\nNombre: ${nombre}\nClave: ${password}${rol==='cliente'?'\n\nAhí verás tus videos editados y podrás pedirnos cambios en el segundo exacto.':''}`;
+  const msg = `¡Hola ${nombre}! ${intro}\n\nEntra aquí: ${web}\nNombre: ${nombre}\nClave: ${password}${rol==='cliente'?'\n\nAhí verás tu contenido y podrás pedirnos cambios.':''}`;
   modal(`<h3>${titulo} ✅</h3><p class="small">Guarda o envía estos datos ahora: por seguridad la clave no se vuelve a mostrar.</p>
     <div class="card" style="margin-top:14px;padding:14px;font-size:13px;line-height:1.9">
       <div><span class="small">Web</span><br><b>${esc(web)}</b></div>
@@ -725,7 +737,7 @@ function menuEquipo(){
   $('#side').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>abrirCliente(b.dataset.c));
   $('#navNuevo')?.addEventListener('click', ()=>editarCliente({}));
 }
-function abrirCliente(id, tab='tareas'){ st.cliente=id; st.tabCliente=tab; ir('clientes'); }
+function abrirCliente(id, tab='tareas'){ st.cat=''; st.cliente=id; st.tabCliente=tab; ir('clientes'); }
 async function ir(v){
   if(!st.esSocio && ['nivel','equipo'].includes(v)) v='inicio';
   st.vista=v; menuEquipo(); anotar({ v, c:st.cliente||null, t:st.cliente?st.tabCliente||'tareas':null });
@@ -745,11 +757,13 @@ function enlazarMes(recargar){
 }
 
 /* ================= tareas ================= */
+// Historias: el guion va en "descripcion" y el día en "publicar_en". Las programa el equipo, sin revisión del cliente.
+const esHistoria = t => ['historia','secuencia'].includes(t.tipo);
 function tareaHTML(t, conCliente=false){
   const p = nombreDe(t.asignado);
   const cli = conCliente ? (t.cliente_id ? st.clientes.find(c=>c.id===t.cliente_id)?.nombre : 'Agencia') : null;
   return `<div class="task ${t.estado}" data-id="${t.id}">
-    <div class="t">${esc(t.titulo)}</div>
+    <div class="t">${esc(t.titulo)}</div>${esHistoria(t)?`<div class="small" style="margin-top:4px">${t.publicar_en?fechaHora(t.publicar_en):'Sin día'}${t.descripcion?'':' · falta el guion'}</div>`:''}
     <div class="m">
       <span class="st ${t.estado}">${ESTADOS[t.estado]}</span>
       ${t.tipo!=='otra'?`<span class="pill">${TIPOS[t.tipo]}</span>`:''}
@@ -760,17 +774,18 @@ function tareaHTML(t, conCliente=false){
 }
 function enlazarTareas(lista, recargar){
   $('#main').querySelectorAll('.task[data-id]').forEach(el=>el.onclick=()=>editarTarea(lista.find(t=>t.id===el.dataset.id), recargar));
-  $('#main').querySelectorAll('.add').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:el.dataset.ambito==='agencia'?'reel':'otra' }, recargar));
+  $('#main').querySelectorAll('.add').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:el.dataset.tipo||(el.dataset.ambito==='agencia'?'reel':'otra'), red_social:el.dataset.tipo?'Instagram':null }, recargar));
 }
 function editarTarea(t, recargar){
   const nueva = !t.id;
   const opsEq = `<option value="">— Nadie todavía (libre) —</option>` + st.equipo.map(p=>`<option value="${p.id}" ${p.id===t.asignado?'selected':''}>${esc(p.nombre||p.email)}</option>`).join('');
   const mesT = t.mes ? new Date(t.mes+'T00:00') : st.mes;
   modal(`
-    <h3>${nueva?'Nueva tarea':'Editar tarea'}</h3>
+    <h3 id="fH"></h3>
     <p class="small">${t.ambito==='agencia'?'Nuestra agencia':esc(st.clientes.find(c=>c.id===t.cliente_id)?.nombre||'')} · ${mesTxt(mesT)}</p>
-    <label>Qué hay que hacer</label><input id="fT" value="${esc(t.titulo||'')}" placeholder="Ej: Editar 3 reels de la semana">
-    <label>Detalles</label><textarea id="fD" rows="3" placeholder="Opcional">${esc(t.descripcion||'')}</textarea>
+    <label id="fLt"></label><input id="fT" value="${esc(t.titulo||'')}" placeholder="Ej: Editar 3 reels de la semana">
+    <label id="fLd"></label><textarea id="fD" rows="3">${esc(t.descripcion||'')}</textarea>
+    <div id="fDia"><label>Día y hora en que sale</label><input id="fP" type="datetime-local" value="${paraCampo(t.publicar_en)}"></div>
     <div class="two">
       <div><label>Semana</label><select id="fS">${[1,2,3,4,5].map(s=>`<option value="${s}" ${s===t.semana?'selected':''}>Semana ${s} · días ${semanaRango(mesT,s)}</option>`).join('')}</select></div>
       <div><label>Tipo</label><select id="fTi">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===t.tipo?'selected':''}>${v}</option>`).join('')}</select></div>
@@ -788,16 +803,30 @@ function editarTarea(t, recargar){
     </div>`, (ov, cerrar)=>{
       const g=s=>ov.querySelector(s);
       g('#fX').onclick=cerrar;
+      const esH=()=>esHistoria({ tipo:g('#fTi').value }), porTipo=()=>{ const h=esH();
+        ov.querySelector('.modal').style.maxWidth=h?'640px':''; g('#fDia').classList.toggle('hide',!h);
+        g('#fH').textContent=h?(nueva?'Nuevas historias':'Editar historias'):(nueva?'Nueva tarea':'Editar tarea');
+        g('#fLt').textContent=h?'Tema':'Qué hay que hacer'; g('#fT').placeholder=h?'Ej: Pregunta sobre el miedo al dentista':'Ej: Editar 3 reels de la semana';
+        g('#fLd').textContent=h?'Guion, historia por historia':'Detalles'; g('#fD').rows=h?12:3; g('#fD').placeholder=h?'HISTORIA 1\nFoto + texto…\n\nHISTORIA 2\nEncuesta…':'Opcional';
+        g('#fHecho').lastChild.textContent=h?' Marcar programada':' Marcar hecho'; };
+      porTipo(); g('#fTi').onchange=porTipo;
+      // El día elegido manda sobre la semana
+      const dia=()=>esH()&&g('#fP').value?new Date(g('#fP').value):null, semDe=d=>Math.min(5,Math.ceil(d.getDate()/7));
+      g('#fP').onchange=()=>{ const d=dia(); if(d) g('#fS').value=semDe(d); };
       g('#fYo').onclick=()=>{ g('#fA').value=st.user.id; if(g('#fE').value==='libre') g('#fE').value='en_proceso'; };
       g('#fHecho').onclick=()=>{ g('#fE').value='hecho'; if(!g('#fA').value) g('#fA').value=st.user.id; };
       g('#fA').onchange=e=>{ if(!e.target.value) g('#fE').value='libre'; else if(g('#fE').value==='libre') g('#fE').value='en_proceso'; };
       g('#fOk').onclick=async()=>{
         const fila={ ambito:t.ambito, cliente_id:t.cliente_id||null, mes:t.mes||mesISO(st.mes), titulo:g('#fT').value.trim(), descripcion:g('#fD').value.trim()||null,
           semana:+g('#fS').value, tipo:g('#fTi').value, red_social:g('#fR').value||null, estado:g('#fE').value, asignado:g('#fA').value||null };
-        if(!fila.titulo) return toast('Escribe qué hay que hacer');
-        const r = nueva ? await sb.from('tareas').insert(fila) : await sb.from('tareas').update(fila).eq('id',t.id);
+        if(!fila.titulo) return toast(esH()?'Escribe el tema':'Escribe qué hay que hacer');
+        const d=dia(), guardar=x=>nueva ? sb.from('tareas').insert(x) : sb.from('tareas').update(x).eq('id',t.id);
+        if(d){ fila.mes=mesISO(new Date(d.getFullYear(),d.getMonth(),1)); fila.semana=semDe(d); }
+        const conDia = d||t.publicar_en ? { ...fila, publicar_en:d?d.toISOString():null } : fila;
+        let r=await guardar(conDia), sinDia=false;
+        if(r.error && conDia!==fila && faltaBase(r.error)){ r=await guardar(fila); sinDia=true; }  // base todavía sin la columna del día
         if(r.error) return err(r.error);
-        cerrar(); toast(nueva?'Tarea creada':'Tarea guardada'); recargar();
+        cerrar(); toast(sinDia?'Guardado sin el día y la hora: falta activarlo en la base de datos':esH()?'Historias guardadas':nueva?'Tarea creada':'Tarea guardada'); recargar();
       };
       g('#fDel')?.addEventListener('click', async()=>{ if(!confirm('¿Borrar esta tarea?')) return;
         const r=await sb.from('tareas').delete().eq('id',t.id); if(r.error) return err(r.error); cerrar(); recargar(); });
@@ -816,7 +845,7 @@ async function copiarMesAnterior(filtro, recargar){
   const { data, error } = await q; if(error) return err(error);
   if(!data.length) return toast(`No hay tareas en ${mesTxt(ant)}`);
   if(!confirm(`¿Copiar ${data.length} tareas de ${mesTxt(ant)} a ${mesTxt(st.mes)}? Empiezan como libres.`)) return;
-  const filas = data.map(({id,created_at,asignado,estado,...r})=>({...r, mes:mesISO(st.mes), estado:'libre', asignado:null}));
+  const filas = data.map(({id,created_at,asignado,estado,publicar_en,...r})=>({...r, mes:mesISO(st.mes), estado:'libre', asignado:null}));
   const r = await sb.from('tareas').insert(filas); if(r.error) return err(r.error);
   toast('Mes preparado'); recargar();
 }
@@ -825,7 +854,7 @@ function semanasHTML(tareas, filtro){
   return `<div class="weeks">${[1,2,3,4,5].map(s=>`<div class="week ${s===sa?'now':''}">
     <h4><b>Semana ${s}</b>${s===sa?'<span class="now-tag">Ahora</span>':`<span>días ${semanaRango(st.mes,s)}</span>`}</h4>
     ${tareas.filter(t=>t.semana===s).map(t=>tareaHTML(t)).join('')}
-    <button class="add" data-ambito="${filtro.ambito}" data-cliente="${filtro.cliente_id||''}" data-semana="${s}">+ Añadir</button>
+    <button class="add" data-ambito="${filtro.ambito}" data-cliente="${filtro.cliente_id||''}" data-semana="${s}">+ Añadir</button><button class="add" data-tipo="secuencia" data-ambito="${filtro.ambito}" data-cliente="${filtro.cliente_id||''}" data-semana="${s}">+ Historias</button>
   </div>`).join('')}</div>`;
 }
 
@@ -839,7 +868,7 @@ async function vInicio(){
   ]);
   const T=tareas||[], V=vids||[];
   const porEditar=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id), salen=(aprob||[]).filter(v=>v.publicar_en && !v.publicado_en).sort((a,b)=>a.publicar_en>b.publicar_en?1:-1);
-  const filaV=(o,txt,mal)=>`<div class="li" style="cursor:pointer" data-irv="${o.cliente_id}"><div class="tt"><b>${esc(o.titulo)}</b><span>${esc(st.clientes.find(c=>c.id===o.cliente_id)?.nombre||'')}</span></div><span class="small" style="color:#fff">${mal?'<b>Atrasado</b> · ':''}${esc(txt)}</span></div>`;
+  const filaV=(o,txt,mal)=>`<div class="li" style="cursor:pointer" data-irv="${o.cliente_id}"><div class="tt"><b>${esc(o.titulo)}</b><span>${esc(st.clientes.find(c=>c.id===o.cliente_id)?.nombre||'')} · ${CATS[cat(o)].n}</span></div><span class="small" style="color:#fff">${mal?'<b>Atrasado</b> · ':''}${esc(txt)}</span></div>`;
   const semana = T.filter(t=>t.semana===semHoy);
   const mias = semana.filter(t=>t.asignado===st.user.id && t.estado!=='hecho');
   const libres = T.filter(t=>t.estado==='libre' && t.semana<=semHoy+1);
@@ -848,7 +877,7 @@ async function vInicio(){
   const fecha = hoy.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
   const li = t => { const cli=t.cliente_id?st.clientes.find(c=>c.id===t.cliente_id)?.nombre:'Agencia'; return `<div class="li">
       <button class="chk ${t.estado==='hecho'?'on':''}" data-done="${t.id}" title="Marcar hecho">${I.check}</button>
-      <div class="tt"><b>${esc(t.titulo)}</b><span>${esc(cli)} · ${TIPOS[t.tipo]}${t.red_social?' · '+esc(t.red_social):''}</span></div>
+      <div class="tt"><b>${esc(t.titulo)}</b><span>${esc(cli)} · ${TIPOS[t.tipo]}${t.red_social?' · '+esc(t.red_social):''}${t.publicar_en?' · '+fechaHora(t.publicar_en):''}</span></div>
       ${t.estado==='libre'?`<button class="btn ghost sm" data-take="${t.id}">Me encargo</button>`:`<span class="st ${t.estado}">${ESTADOS[t.estado]}</span>`}</div>`; };
   pagina(`
     <div class="hero">
@@ -860,11 +889,11 @@ async function vInicio(){
     <div class="grid g4" style="margin-bottom:18px">
       <div class="card kpi click" data-go="calendario"><div class="ic">${I.cal}</div><div class="v">${semana.filter(t=>t.estado==='hecho').length}<small>/${semana.length}</small></div><div class="l">Tareas de esta semana hechas</div><div class="bar"><i style="width:${pct(semana.filter(t=>t.estado==='hecho').length,semana.length)}%"></i></div></div>
       <div class="card kpi click" data-go="calendario"><div class="ic">${I.free}</div><div class="v">${T.filter(t=>t.estado==='libre').length}</div><div class="l">Tareas libres sin dueño</div></div>
-      <div class="card kpi warn click" id="kV"><div class="ic">${I.video}</div><div class="v">${vCambios.length}</div><div class="l">Videos con cambios del cliente</div></div>
+      <div class="card kpi warn click" id="kV"><div class="ic">${I.video}</div><div class="v">${vCambios.length}</div><div class="l">Contenido con cambios del cliente</div></div>
       ${st.esSocio?`<div class="card kpi ok click" data-go="nivel"><div class="ic">${I.chart}</div><div class="v">${eur(fact)}</div><div class="l">Facturación de ${MESES[hoy.getMonth()]}</div></div>`
         :`<div class="card kpi ok click" data-go="calendario"><div class="ic">${I.check}</div><div class="v">${T.filter(t=>t.asignado===st.user.id&&t.estado==='hecho').length}</div><div class="l">Tareas que has terminado este mes</div></div>`}
     </div>
-    ${porEditar.length||salen.length?`<div class="grid g2" style="margin-bottom:18px"><div class="card"><div class="blkhead"><h3 class="blk">${I.edit} Por editar</h3></div><div class="list">${porEditar.map(g=>filaV(g,'llegó '+fechaHora(g.crudo_en))).join('')||'<div class="small" style="padding:10px 0">Nada por editar</div>'}</div></div>
+    ${porEditar.length||salen.length?`<div class="grid g2" style="margin-bottom:18px"><div class="card"><div class="blkhead"><h3 class="blk">${I.edit} Por editar o diseñar</h3></div><div class="list">${porEditar.map(g=>filaV(g,g.crudo_en?'llegó '+fechaHora(g.crudo_en):'por diseñar')).join('')||'<div class="small" style="padding:10px 0">Nada por hacer</div>'}</div></div>
       <div class="card"><div class="blkhead"><h3 class="blk">${I.cal} Aprobados, para publicar</h3></div><div class="list">${salen.map(v=>filaV(v,fechaHora(v.publicar_en),new Date(v.publicar_en)<new Date())).join('')||'<div class="small" style="padding:10px 0">Nada programado</div>'}</div></div></div>`:''}
     <div class="grid g2" style="margin-bottom:18px">
       <div class="card">
@@ -874,7 +903,7 @@ async function vInicio(){
         <div class="list">${libres.slice(0,6).map(li).join('') || '<div class="small" style="padding:10px 0">Todo está repartido 🙌</div>'}</div>
       </div>
       <div class="card">
-        <div class="blkhead"><h3 class="blk">${I.video} Videos por corregir</h3></div>
+        <div class="blkhead"><h3 class="blk">${I.video} Contenido por corregir</h3></div>
         <div class="list">${vCambios.map(v=>{ const p=(v.comentarios||[]).filter(c=>!c.resuelto).length; return `<div class="li" style="cursor:pointer" data-vid="${v.id}">
           <div class="cl-av" style="width:34px;height:34px;font-size:12px">${I.play.replace('<svg','<svg width="13"')}</div>
           <div class="tt"><b>${esc(v.titulo)}</b><span>${esc(st.clientes.find(c=>c.id===v.cliente_id)?.nombre||'')} · ${p} cambio(s)</span></div>
@@ -890,7 +919,7 @@ async function vInicio(){
     <div class="grid g3">${tarjetasClientes(T, V)}</div>`);
   $('#main').querySelectorAll('[data-go]').forEach(el=>el.onclick=e=>{ e.preventDefault(); st.mes=new Date(hoy.getFullYear(),hoy.getMonth(),1); ir(el.dataset.go); });
   $('#main').querySelectorAll('[data-irv]').forEach(el=>el.onclick=()=>abrirCliente(el.dataset.irv,'videos'));
-  $('#kV').onclick=()=>{ if(vCambios[0]) abrirCliente(vCambios[0].cliente_id,'videos'); else toast('No hay videos con cambios'); };
+  $('#kV').onclick=()=>{ if(vCambios[0]) abrirCliente(vCambios[0].cliente_id,'videos'); else toast('No hay contenido con cambios'); };
   $('#main').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>cambiarEstado(T.find(t=>t.id===b.dataset.done),'hecho',()=>ir('inicio')));
   $('#main').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>cambiarEstado(T.find(t=>t.id===b.dataset.take),'en_proceso',()=>ir('inicio')));
   $('#main').querySelectorAll('[data-vid]').forEach(el=>el.onclick=()=>{ st.cliente=V.find(v=>v.id===el.dataset.vid).cliente_id; st.vista='clientes'; menuEquipo(); abrirRevision(V.find(v=>v.id===el.dataset.vid)); });
@@ -902,7 +931,7 @@ function tarjetasClientes(T, V){
     const vr=V.filter(v=>v.cliente_id===c.id && v.estado==='cambios').length;
     return `<div class="card click" data-cli="${c.id}">
       <div class="cl-top"><div class="cl-av">${ini(c)}</div><div><h3>${esc(c.nombre)}</h3><div class="small">${esc(c.descripcion||'')}</div></div>${ring(pct(h,ts.length))}</div>
-      <div class="stats"><div><b>${ts.length}</b>tareas</div><div><b>${h}</b>hechas</div><div><b>${l}</b>libres</div><div><b style="${vr?'color:var(--a2)':''}">${vr}</b>videos con cambios</div></div>
+      <div class="stats"><div><b>${ts.length}</b>tareas</div><div><b>${h}</b>hechas</div><div><b>${l}</b>libres</div><div><b style="${vr?'color:var(--a2)':''}">${vr}</b>con cambios</div></div>
     </div>`;}).join('') || '<div class="empty">Todavía no hay clientes. Créalos en “Todos los clientes”.</div>';
 }
 function enlazarClientes(){ $('#main').querySelectorAll('[data-cli]').forEach(el=>el.onclick=()=>abrirCliente(el.dataset.cli)); }
@@ -933,7 +962,7 @@ async function vCalendario(){
     ${sem ? `
       <div class="grid g3">${filas.map(f=>`<div class="card"><div class="blkhead"><h3 class="blk">${esc(f.nombre)}</h3><span class="small">Semana ${sem}</span></div>
         ${vis.filter(t=>t.semana===sem && (f.ambito==='agencia'?t.ambito==='agencia':t.cliente_id===f.id)).map(t=>tareaHTML(t)).join('')}
-        <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${sem}">+ Añadir</button></div>`).join('')}</div>`
+        <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${sem}">+ Añadir</button><button class="add" data-tipo="secuencia" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${sem}">+ Historias</button></div>`).join('')}</div>`
     : `<div class="cal">
       <div></div>
       ${[1,2,3,4,5].map(s=>`<div class="hd ${s===sa?'now':''}"><b>Semana ${s}</b><br>días ${semanaRango(st.mes,s)} ${s===sa?'<span class="now-tag">Ahora</span>':''}</div>`).join('')}
@@ -941,7 +970,7 @@ async function vCalendario(){
         <div class="lbl ${f.ambito==='agencia'?'ag':''}" data-fila="${f.id||''}"><span class="dot"></span>${esc(f.nombre)}</div>
         ${[1,2,3,4,5].map(s=>`<div class="cell ${s===sa?'now':''}">
           ${vis.filter(t=> t.semana===s && (f.ambito==='agencia'? t.ambito==='agencia' : t.cliente_id===f.id)).map(t=>tareaHTML(t)).join('')}
-          <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${s}">+</button>
+          <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${s}">+</button><button class="add" data-tipo="secuencia" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${s}">+ Historias</button>
         </div>`).join('')}`).join('')}
     </div>`}`);
   enlazarMes(()=>ir('calendario'));
@@ -1003,8 +1032,8 @@ function editarCliente(c){
     };
     g('#cDel')?.addEventListener('click', async()=>{
       if(prompt(`Esto borra a ${c.nombre} con todas sus tareas, videos y comentarios. No se puede deshacer.\n\nEscribe BORRAR para confirmar:`)!=='BORRAR') return;
-      const { data:vs } = await sb.from('videos').select('storage_path').eq('cliente_id',c.id);
-      if(vs?.length && !DEMO) await sb.storage.from('videos').remove(vs.map(v=>v.storage_path));
+      const { data:vs } = await sb.from('videos').select('*').eq('cliente_id',c.id);
+      if(vs?.length && !DEMO) await sb.storage.from('videos').remove(vs.flatMap(archivosDe));
       for(const g of await leerGuiones(c.id)||[]) await borrarCrudos(g);
       const { data:cuentas } = await sb.from('perfiles').select('id').eq('cliente_id',c.id);
       for(const p of cuentas||[]) await accesos('quitar',{ id:p.id });
@@ -1017,6 +1046,7 @@ function editarCliente(c){
 async function vClienteDetalle(){
   const c = st.clientes.find(x=>x.id===st.cliente);
   if(!c){ st.cliente=null; return vClientes(); }
+  if(st.catDe!==c.id){ st.cat=''; st.catDe=c.id; }
   const [{ data:ts }, { data:vs }] = await Promise.all([
     sb.from('tareas').select('*').eq('mes', mesISO(st.mes)).eq('cliente_id', c.id),
     sb.from('videos').select('cliente_id,estado').eq('cliente_id', c.id),
@@ -1030,11 +1060,11 @@ async function vClienteDetalle(){
       </div>
       <div class="row">
         <div class="chip">${h}/${T.length} tareas hechas</div>
-        <div class="chip">${(vs||[]).filter(v=>v.estado==='cambios').length} videos con cambios</div>
+        <div class="chip">${(vs||[]).filter(v=>v.estado==='cambios').length} con cambios</div>
         ${st.esSocio?`<button class="btn ghost" id="bEditC">${I.edit} Editar</button>`:''}
       </div>
     </div>
-    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['guiones',I.edit,'Guiones'],['videos',I.video,'Videos y revisiones'],...(st.esSocio?[['leads',I.chart,'Leads y ventas'],['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
+    <div class="tabs">${[['tareas',I.list,'Tareas del mes'],['guiones',I.edit,'Guiones'],['videos',I.video,'Contenido y revisiones'],...(st.esSocio?[['leads',I.chart,'Leads y ventas'],['acceso',I.key,'Acceso del cliente']]:[])].map(([k,i,v])=>`<button class="tab ${st.tabCliente===k?'on':''}" data-t="${k}">${i}${v}</button>`).join('')}</div>
     <div id="cBody"></div>`);
   $('#bVolver').onclick=e=>{ e.preventDefault(); st.cliente=null; ir('clientes'); };
   $('#bEditC')?.addEventListener('click', ()=>editarCliente(c));
@@ -1063,98 +1093,150 @@ async function tabTareas(filtro, dentro, recargar){
 }
 
 /* ================= VÍDEOS ================= */
-/* Arrastrar y soltar: soltar(zona, archivo => ...). Fuera de una zona no pasa nada (si no, el navegador abriría el video y saldría del CRM). */
+/* ================= CATEGORÍAS DE CONTENIDO =================
+   Todo vive en la tabla "videos" (columna tipo). Un video usa storage_path; lo demás guarda sus imágenes o videos en orden en "archivos". */
+const CATS = {
+  video:   {n:'Video',   p:'Videos',    ic:I.video,   pieza:'',         suelta:'el video editado',            nota:''},
+  carrusel:{n:'Carrusel',p:'Carruseles',ic:I.slides,  pieza:'Slide',    suelta:'todos los slides juntos',     nota:'JPG, PNG o WEBP. Se ordenan por el nombre: 1, 2, 3…'},
+  post:    {n:'Post',    p:'Posts',     ic:I.imagen,  pieza:'Imagen',   suelta:'la imagen',                   nota:'JPG, PNG o WEBP'},
+};
+const cat = x => CATS[x?.tipo] ? x.tipo : 'video';
+const pillCat = x => `<span class="pill">${CATS[cat(x)].n}</span>`;
+const archivosDe = v => v.archivos?.length ? v.archivos : [v.storage_path];
+const rutaVideo = p => /\.(mp4|mov|m4v|webm)$/i.test(p);
+// Dónde va un cambio: el segundo de un video, o el slide de un carrusel
+const donde = (v,x) => { const t=cat(v); return t==='video' ? tc(x.segundo) : t==='post' ? 'Imagen' : `${CATS[t].pieza} ${x.pieza||1}${x.segundo>0?' · '+tc(x.segundo):''}`; };
+const ordenCambios = (a,b) => (a.pieza||0)-(b.pieza||0) || a.segundo-b.segundo;
+// Filtro por categoría, compartido por "Guiones" y "Contenido y revisiones"
+const filtroCat = L => `<div class="row cats" role="group" aria-label="Categoría">${[['','Todo'],...Object.entries(CATS).map(([k,x])=>[k,x.p])].map(([k,n])=>`<button class="btn ${(st.cat||'')===k?'':'ghost'} sm" data-cat="${k}" aria-pressed="${(st.cat||'')===k}">${n} ${k?L.filter(x=>cat(x)===k).length:L.length}</button>`).join('')}</div>`;
+const enCat = x => !st.cat || cat(x)===st.cat;
+const enlazarCat = repintar => $('#main').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{ st.cat=b.dataset.cat; repintar(); });
+
+/* Arrastrar y soltar. Fuera de una zona no pasa nada (si no, el navegador abriría el archivo y saldría del CRM). */
 const traeArchivo = e => [...(e.dataTransfer?.types||[])].includes('Files');
 const esVideo = f => f.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(f.name);
+const esImagen = f => ['image/jpeg','image/png','image/webp'].includes(f.type);
+const IMAGENES = 'image/jpeg,image/png,image/webp', ACEPTA = {video:'video/*',carrusel:IMAGENES+',video/*',post:IMAGENES};
 addEventListener('dragover', e=>{ if(traeArchivo(e) && !e.defaultPrevented){ e.preventDefault(); e.dataTransfer.dropEffect='none'; } });
 addEventListener('drop', e=>{ if(traeArchivo(e)) e.preventDefault(); });
-function soltar(zona, fn){
+// Devuelve los archivos en orden, o avisa qué está mal y devuelve null
+function revisarArchivos(lista, t){
+  const L=[...lista].sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true})), mal=x=>{ toast(x); return null; };
+  if(!L.length) return null;
+  if(t==='video' && L.length>1) return mal('Suelta un solo archivo a la vez');
+  if(t==='video') return esVideo(L[0]) ? L : mal('Eso no es un video');
+  if(t==='post') return L.length>1 ? mal('Un post lleva una sola imagen. Si son varias, es un carrusel') : esImagen(L[0]) ? L : mal('Usa una imagen JPG, PNG o WEBP');
+  if(L.some(f=>!esImagen(f) && !esVideo(f))) return mal('Usa imágenes JPG, PNG o WEBP, o videos');
+  if(t==='carrusel' && L.length<2) return mal('Suelta todos los slides juntos, no de a uno');
+  if(L.length>20) return mal('Son demasiados archivos: el máximo es 20');
+  return L;
+}
+const zonaHTML = (t, corregida, attrs='') => `<label class="zona alta" ${attrs}>${I.upload}<span><b>Arrastra aquí ${corregida?'la versión corregida':CATS[t].suelta}</b><br>o haz clic para buscar${corregida&&!['video','post'].includes(t)?'. Todo junto, también lo que no cambió':''}${CATS[t].nota?`<br>${CATS[t].nota}`:''}</span><input type="file" accept="${ACEPTA[t]}" ${t==='carrusel'?'multiple':''} class="hide"></label>`;
+function conectarZona(zona, t, fn){
+  const inp=zona.querySelector('input'), tomar=l=>{ const L=revisarArchivos(l,t); if(L) fn(L); };
+  inp.onchange=()=>{ const l=[...inp.files]; inp.value=''; tomar(l); };
   let n=0; const fin=()=>{ n=0; zona.classList.remove('encima'); };
   zona.addEventListener('dragenter', e=>{ if(!traeArchivo(e)) return; e.preventDefault(); n++; zona.classList.add('encima'); });
   zona.addEventListener('dragover', e=>{ if(!traeArchivo(e)) return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
   zona.addEventListener('dragleave', e=>{ if(traeArchivo(e) && --n<=0) fin(); });
-  zona.addEventListener('drop', e=>{ if(!traeArchivo(e)) return; e.preventDefault(); fin(); const L=[...e.dataTransfer.files];
-    if(L.length>1) return toast('Suelta un solo video a la vez'); if(!L[0] || !esVideo(L[0])) return toast('Eso no es un video'); fn(L[0]); });
+  zona.addEventListener('drop', e=>{ if(!traeArchivo(e)) return; e.preventDefault(); fin(); tomar(e.dataTransfer.files); });
 }
 async function tabVideos(c){
-  const [{ data:vids, error }, G] = await Promise.all([sb.from('videos').select('*, comentarios(id,resuelto,segundo,texto)').eq('cliente_id', c.id).order('created_at',{ascending:false}), leerGuiones(c.id)]);
+  const [{ data:todo, error }, G] = await Promise.all([sb.from('videos').select('*, comentarios(*)').eq('cliente_id', c.id).order('created_at',{ascending:false}), leerGuiones(c.id)]);
   if(error) throw error;
-  const crudos=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id), corregir=vids.filter(v=>v.estado==='cambios'), resto=vids.filter(v=>v.estado!=='cambios');
+  const hacer=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id), vids=todo.filter(enCat), crudos=hacer.filter(enCat), corregir=vids.filter(v=>v.estado==='cambios'), resto=vids.filter(v=>v.estado!=='cambios');
   $('#cBody').innerHTML = `
-    <div class="head" style="margin-bottom:16px;align-items:center">
-      <div class="small">El cliente ve estos videos y deja los cambios en el segundo exacto.</div>
-      ${crudos.length?`<label class="btn ghost sm" id="vZona" style="margin:0;color:#fff;font-size:12px">${I.plus} Video sin guion<input type="file" id="vFile" accept="video/*" class="hide"></label>`:''}
-    </div>
-    ${crudos.length?'':`<label class="zona" id="vZona">${I.upload}<span><b>Arrastra aquí un video editado</b> o haz clic para buscarlo</span><input type="file" id="vFile" accept="video/*" class="hide"></label>`}
+    <div class="head" style="margin-bottom:16px;align-items:center">${filtroCat([...todo,...hacer])}
+      <button class="btn ghost sm" id="vSin">${I.plus} Subir sin guion</button></div>
     <div id="vUp"></div>
-    ${crudos.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Por editar</h3><div class="grid g2" style="margin-bottom:22px">${crudos.map(g=>`<div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px">${cartelGuion(g)}<span class="small">Llegó ${fechaHora(g.crudo_en)}</span></div>
+    ${crudos.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Por hacer</h3><div class="grid g2" style="margin-bottom:22px">${crudos.map(g=>`<div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="row">${cartelGuion(g)}${pillCat(g)}</span>${g.crudo_en?`<span class="small">Llegó ${fechaHora(g.crudo_en)}</span>`:''}</div>
       <div style="font-weight:700;font-size:17px">${esc(g.titulo)}</div>${g.publicar_en?`<div class="small" style="margin-top:4px">${esc(saleTxt(g))}</div>`:''}
-      <label class="zona alta" data-zona="${g.id}">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" data-editado="${g.id}" accept="video/*" class="hide"></label>
-      <div class="row"><button class="btn ghost sm" data-crudo="${g.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button><button class="btn ghost sm" data-guion="${g.id}">Ver guion</button></div></div>`).join('')}</div>`:''}
-    ${corregir.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Con cambios</h3><div class="grid g2" style="margin-bottom:22px">${corregir.map(v=>{ const P=(v.comentarios||[]).filter(x=>!x.resuelto).sort((a,b)=>a.segundo-b.segundo); return `<div class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="vstate cambios">Con cambios</span><span class="small">${P.length} pendiente(s)</span></div>
+      ${zonaHTML(cat(g),false,`data-zona="${g.id}"`)}
+      <div class="row">${g.crudo_en?`<button class="btn ghost sm" data-crudo="${g.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button>`:''}<button class="btn ghost sm" data-guion="${g.id}">Ver guion</button></div></div>`).join('')}</div>`:''}
+    ${corregir.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Con cambios</h3><div class="grid g2" style="margin-bottom:22px">${corregir.map(v=>{ const P=(v.comentarios||[]).filter(x=>!x.resuelto).sort(ordenCambios); return `<div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="row"><span class="vstate cambios">Con cambios</span>${pillCat(v)}</span><span class="small">${P.length} pendiente(s)</span></div>
       <div style="font-weight:700;font-size:17px">${esc(v.titulo)}</div>${saleTxt(v)?`<div class="small" style="margin-top:4px">${esc(saleTxt(v))}</div>`:''}
-      ${P.slice(0,4).map(x=>`<div class="small" style="margin-top:8px"><b style="color:#fff">${tc(x.segundo)}</b> ${esc(x.texto)}</div>`).join('')}${P.length>4?`<div class="small" style="margin-top:8px">y ${P.length-4} más</div>`:''}
-      <label class="zona alta" data-corr="${v.id}">${I.upload}<span><b>Arrastra aquí la versión corregida</b><br>o haz clic para buscarla</span><input type="file" accept="video/*" class="hide"></label>
-      <button class="btn ghost sm" data-ver="${v.id}">Ver video y cambios</button></div>`; }).join('')}</div>`:''}
+      ${P.slice(0,4).map(x=>`<div class="small" style="margin-top:8px"><b style="color:#fff">${donde(v,x)}</b> ${esc(x.texto)}</div>`).join('')}${P.length>4?`<div class="small" style="margin-top:8px">y ${P.length-4} más</div>`:''}
+      ${zonaHTML(cat(v),true,`data-corr="${v.id}"`)}
+      <button class="btn ghost sm" data-ver="${v.id}">Ver contenido y cambios</button></div>`; }).join('')}</div>`:''}
     ${resto.length||!(corregir.length||crudos.length)?`<div class="grid g3">${listaVideos(resto)}</div>`:''}`;
-  const vd=id=>vids.find(v=>v.id===id);
-  $('#cBody').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>abrirRevision(vd(b.dataset.ver)));
-  $('#cBody').querySelectorAll('[data-corr]').forEach(z=>{ const sub=f=>subirCorregido(vd(z.dataset.corr), f, z, ()=>ir('clientes')); z.querySelector('input').onchange=e=>sub(e.target.files[0]); soltar(z, sub); });
-  const gd=id=>crudos.find(g=>g.id===id);
-  $('#cBody').querySelectorAll('[data-crudo]').forEach(b=>b.onclick=()=>abrirCrudo(gd(b.dataset.crudo)));
-  $('#cBody').querySelectorAll('[data-guion]').forEach(b=>b.onclick=()=>editarGuion(c,gd(b.dataset.guion)));
-  $('#cBody').querySelectorAll('[data-editado]').forEach(i=>i.onchange=()=>subirVideo(c, i.files[0], gd(i.dataset.editado)));
-  $('#vFile').onchange=e=>subirVideo(c, e.target.files[0]);
-  soltar($('#vZona'), f=>subirVideo(c, f));
-  $('#cBody').querySelectorAll('[data-zona]').forEach(z=>soltar(z, f=>subirVideo(c, f, gd(z.dataset.zona))));
+  const vd=id=>vids.find(v=>v.id===id), gd=id=>crudos.find(g=>g.id===id), B=$('#cBody');
+  enlazarCat(()=>ir('clientes'));
+  B.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>abrirRevision(vd(b.dataset.ver)));
+  B.querySelectorAll('[data-corr]').forEach(z=>{ const v=vd(z.dataset.corr); conectarZona(z, cat(v), L=>subirCorregido(v, L, z, ()=>ir('clientes'))); });
+  B.querySelectorAll('[data-crudo]').forEach(b=>b.onclick=()=>abrirCrudo(gd(b.dataset.crudo)));
+  B.querySelectorAll('[data-guion]').forEach(b=>b.onclick=()=>editarGuion(c,gd(b.dataset.guion)));
+  B.querySelectorAll('[data-zona]').forEach(z=>{ const g=gd(z.dataset.zona); conectarZona(z, cat(g), L=>subirContenido(c, L, { tipo:cat(g), g })); });
+  $('#vSin').onclick=()=>modal(`<h3>Subir sin guion</h3><label>Categoría</label><select id="sC">${Object.entries(CATS).map(([k,x])=>`<option value="${k}" ${k===st.cat?'selected':''}>${x.n}</option>`).join('')}</select>
+    <label>Nombre</label><input id="sT" maxlength="160" placeholder="Si lo dejas vacío, usa el nombre del archivo"><div id="sZ"></div><div class="acts"><button class="btn ghost" id="sX">Cancelar</button></div>`, (ov,cerrar)=>{
+    const g=s=>ov.querySelector(s), pintar=()=>{ const t=g('#sC').value; g('#sZ').innerHTML=zonaHTML(t); conectarZona(g('#sZ .zona'), t, L=>{ const titulo=g('#sT').value.trim()||L[0].name.replace(/\.[^.]+$/,''); cerrar(); subirContenido(c, L, { tipo:t, titulo }); }); };
+    g('#sC').onchange=pintar; g('#sX').onclick=cerrar; pintar(); });
   enlazarVideos(vids);
 }
 function listaVideos(vids){
-  return vids.map(v=>{ const pend=(v.comentarios||[]).filter(x=>!x.resuelto).length;
+  return vids.map(v=>{ const pend=(v.comentarios||[]).filter(x=>!x.resuelto).length, t=cat(v), n=archivosDe(v).length;
     return `<div class="card click" data-v="${v.id}" style="padding:14px">
-      <div class="thumb"><div class="pl">${I.play}</div></div>
-      <div style="font-weight:700">${esc(v.titulo)}</div>
+      <div class="thumb"><div class="pl ${t==='video'?'':'im'}">${t==='video'?I.play:CATS[t].ic}</div></div>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:flex-start"><div style="font-weight:700">${esc(v.titulo)}</div><span class="pill">${CATS[t].n}${n>1?' · '+n:''}</span></div>
       ${v.palabra?`<div class="small" style="margin-top:4px">Palabra: <b style="color:var(--txt)">${esc(v.palabra)}</b></div>`:''}
       ${saleTxt(v)?`<div class="small" style="margin-top:4px">${esc(saleTxt(v))}</div>`:''}
       <div class="row" style="margin-top:10px;justify-content:space-between">
         <span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>
         <span class="small">${pend?`${pend} cambio(s) pendiente(s)`:new Date(v.created_at).toLocaleDateString('es-ES')}</span>
-      </div></div>`;}).join('') || '<div class="empty">Todavía no hay videos</div>';
+      </div></div>`;}).join('') || '<div class="empty">Todavía no hay contenido aquí</div>';
 }
 function enlazarVideos(vids){ $('#main').querySelectorAll('.card[data-v]').forEach(el=>el.onclick=()=>abrirRevision(vids.find(v=>v.id===el.dataset.v))); }
-async function subirVideo(c, file, g){
-  if(!file) return;
-  const titulo = g ? g.titulo : prompt('Nombre del video:', file.name.replace(/\.[^.]+$/,'')); if(titulo===null) return;
-  const path = `${c.id}/${Date.now()}-${file.name.normalize('NFD').replace(/[^\w.-]+/g,'_')}`;
-  $('#vUp').innerHTML = `<div class="card" style="margin-bottom:14px">Subiendo ${esc(file.name)} (${(file.size/1048576).toFixed(1)} MB)…<div class="progress"><i id="vBar"></i></div></div>`;
+const DEMO_URLS = {}; // en la demo, lo que se sube queda solo en esta pestaña
+const errSubida = e => err(e.status===413||String(e.message).includes('size') ? `Un archivo pesa demasiado (máx. ${CRUDO_MAX_MB} MB).` : faltaBase(e) ? 'Falta activar las categorías en la base de datos.' : e);
+// Sube uno o varios archivos en orden. Si uno falla, borra los que ya subieron.
+async function subirArchivos(cliente_id, L, onP){
+  if(L.some(f=>f.size>CRUDO_MAX_MB*1048576)) throw { status:413 };
+  const total=L.reduce((s,f)=>s+f.size,0)||1, ya=Date.now(), rutas=[]; let hecho=0;
   try{
-    await subirConProgreso(path, file, p=>{ const b=$('#vBar'); if(b) b.style.width=p+'%'; });
-    const fila = { cliente_id:c.id, titulo:titulo||file.name, storage_path:path, subido_por:st.user.id };
+    for(const [i,f] of L.entries()){
+      let n=f.name.normalize('NFD').replace(/[^\w.-]+/g,'_').slice(-80); if(esVideo(f) && !rutaVideo(n)) n+='.mp4';
+      const ruta=`${cliente_id}/${ya}-${i+1}-${n}`;
+      await subirConProgreso(ruta, f, p=>onP(Math.round((hecho+f.size*p/100)/total*100)));
+      rutas.push(ruta); hecho+=f.size; if(DEMO) DEMO_URLS[ruta]=URL.createObjectURL(f);
+    }
+    return rutas;
+  }catch(e){ if(rutas.length) await sb.storage.from('videos').remove(rutas); throw e; }
+}
+const subiendoTxt = L => `${L.length>1?`Subiendo ${L.length} archivos`:`Subiendo ${esc(L[0].name)}`} (${(L.reduce((s,f)=>s+f.size,0)/1048576).toFixed(1)} MB)…`;
+const camposArchivos = (t, rutas) => t==='video' ? { storage_path:rutas[0] } : { storage_path:rutas[0], archivos:rutas };
+async function subirContenido(c, L, { tipo, titulo, g }){
+  $('#vUp').innerHTML = `<div class="card" style="margin-bottom:14px">${subiendoTxt(L)}<div class="progress"><i id="vBar"></i></div></div>`;
+  window.scrollTo({ top:0, behavior:'smooth' });
+  const aviso=ev=>{ ev.preventDefault(); ev.returnValue=''; }; addEventListener('beforeunload',aviso);
+  try{
+    const rutas = await subirArchivos(c.id, L, p=>{ const b=$('#vBar'); if(b) b.style.width=p+'%'; });
+    const fila = { cliente_id:c.id, titulo:g?g.titulo:titulo, subido_por:st.user.id, ...camposArchivos(tipo,rutas) };
+    if(tipo!=='video') fila.tipo=tipo;
     if(g) Object.assign(fila, { publicar_en:g.publicar_en, palabra:g.palabra });
     let r = await sb.from('videos').insert(fila).select('id').single(), repetida = r.error?.code==='23505' && fila.palabra;
     if(repetida){ fila.palabra=null; r = await sb.from('videos').insert(fila).select('id').single(); }
-    if(r.error) throw r.error;
-    if(g){ const r2=await sb.from('guiones').update({ video_id:r.data.id }).eq('id',g.id); if(r2.error) throw r2.error; }
-    toast(repetida?'Video subido sin palabra: otro video ya la usa':'Video subido: el cliente ya puede revisarlo'); ir('clientes');
-  }catch(e){ $('#vUp').innerHTML=''; err(e.status===413||String(e.message).includes('size') ? 'El video pesa demasiado para el plan gratis (máx. 50 MB).' : e); }
+    if(r.error){ await sb.storage.from('videos').remove(rutas); throw r.error; }
+    if(g){ const r2=await sb.from('guiones').update({ video_id:r.data.id, estado:'grabado' }).eq('id',g.id); if(r2.error) throw r2.error; }
+    if(st.cat && st.cat!==tipo) st.cat='';
+    toast(repetida?'Subido sin palabra: otro contenido ya la usa':'Subido: el cliente ya puede revisarlo'); ir('clientes');
+  }catch(e){ if($('#vUp')) $('#vUp').innerHTML=''; errSubida(e); }
+  finally{ removeEventListener('beforeunload',aviso); }
 }
-// Versión corregida: reemplaza el archivo del mismo video, da por corregidos los cambios pendientes y vuelve a "Para revisar"
-async function subirCorregido(v, file, zona, listo){
-  if(!file) return; if(!esVideo(file)) return toast('Eso no es un video');
-  const path=`${v.cliente_id}/${Date.now()}-${file.name.normalize('NFD').replace(/[^\w.-]+/g,'_')}`, antes=v.storage_path, caja=document.createElement('div');
-  caja.style.margin='14px 0'; caja.innerHTML=`<div class="small">Subiendo ${esc(file.name)} (${(file.size/1048576).toFixed(1)} MB)…</div><div class="progress"><i></i></div>`; zona.replaceWith(caja);
+// Versión corregida: reemplaza los archivos, da por corregidos los cambios pendientes y vuelve a "Para revisar"
+async function subirCorregido(v, L, zona, listo){
+  const antes=archivosDe(v), caja=document.createElement('div');
+  caja.style.margin='14px 0'; caja.innerHTML=`<div class="small">${subiendoTxt(L)}</div><div class="progress"><i></i></div>`; zona.replaceWith(caja);
   const aviso=ev=>{ ev.preventDefault(); ev.returnValue=''; }; addEventListener('beforeunload',aviso);
   try{
-    await subirConProgreso(path, file, p=>{ caja.querySelector('i').style.width=p+'%'; });
-    const r=await sb.from('videos').update({ storage_path:path, estado:'en_revision' }).eq('id',v.id);
-    if(r.error){ await sb.storage.from('videos').remove([path]); throw r.error; }
-    v.storage_path=path; v.estado='en_revision';
+    const rutas=await subirArchivos(v.cliente_id, L, p=>{ caja.querySelector('i').style.width=p+'%'; }), d={ ...camposArchivos(cat(v),rutas), estado:'en_revision' };
+    const r=await sb.from('videos').update(d).eq('id',v.id);
+    if(r.error){ await sb.storage.from('videos').remove(rutas); throw r.error; }
+    Object.assign(v,d);
     const r2=await sb.from('comentarios').update({ resuelto:true }).eq('video_id',v.id); if(r2.error) console.error(r2.error);
-    if(antes && antes!==path) await sb.storage.from('videos').remove([antes]);
+    await sb.storage.from('videos').remove(antes);
     toast('Versión corregida subida: el cliente ya puede revisarla'); if(caja.isConnected) listo();
-  }catch(e){ if(caja.isConnected) caja.replaceWith(zona); err(e.status===413||String(e.message).includes('size') ? 'El video pesa demasiado para el plan gratis (máx. 50 MB).' : e); }
+  }catch(e){ if(caja.isConnected) caja.replaceWith(zona); errSubida(e); }
   finally{ removeEventListener('beforeunload',aviso); }
 }
 async function subirConProgreso(path, file, onP){
@@ -1173,66 +1255,81 @@ async function subirConProgreso(path, file, onP){
   });
 }
 async function abrirRevision(v){
-  const equipo = st.esEquipo;
-  const { data:url, error } = await sb.storage.from('videos').createSignedUrl(v.storage_path, 60*60*6);
+  const equipo = st.esEquipo, t=cat(v), C=CATS[t], piezas=archivosDe(v), unVideo=t==='video';
+  const { data:firmas, error } = await sb.storage.from('videos').createSignedUrls(piezas, 60*60*6);
   if(error) return err(error);
+  const urls=piezas.map((_,i)=>firmas?.[i]?.signedUrl||'');
   const vuelta = volver;
   anotar({ r:v.id, c:v.cliente_id });
-  const cli = equipo ? st.clientes.find(c=>c.id===v.cliente_id)?.nombre : 'Mis videos';
+  const cli = equipo ? st.clientes.find(c=>c.id===v.cliente_id)?.nombre : 'Mi contenido';
   pagina(`
     <div class="head">
-      <div><div class="crumb"><a href="#" id="rVolver">${esc(cli)}</a> ${I.right.replace('<svg','<svg width="12"')} Revisión</div><h2 class="title">${esc(v.titulo)}</h2>
-        <div class="sub">Pausa donde quieras un cambio, escríbelo y queda guardado en ese segundo.</div></div>
+      <div><div class="crumb"><a href="#" id="rVolver">${esc(cli)}</a> ${I.right.replace('<svg','<svg width="12"')} ${C.n}</div><h2 class="title">${esc(v.titulo)}</h2>
+        <div class="sub">${unVideo?'Pausa donde quieras un cambio, escríbelo y queda guardado en ese segundo.':t==='post'?'Mira la imagen y escribe los cambios que quieras.':'Pasa uno por uno. El cambio que escribas queda guardado en el que estás viendo.'}</div></div>
       <div class="row">
         ${equipo
-          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn ghost sm" id="rPal">${v.palabra?`Palabra: ${esc(v.palabra)}`:'Poner palabra'}</button><button class="btn ghost sm" id="rFec">${v.publicar_en?'Sale '+fechaHora(v.publicar_en):'Poner fecha'}</button><button class="btn ghost sm ${v.estado==='aprobado'?'':'hide'}" id="rPub">${v.publicado_en?'Quitar publicado':'Marcar publicado'}</button><button class="btn danger sm" id="rDel">Borrar video</button>`
-          : `${saleTxt(v)?`<span class="small">${esc(saleTxt(v))}</span>`:''}<span class="vstate ${v.estado}" id="rEstTxt">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar video</button>`:''}`}
+          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn ghost sm" id="rPal">${v.palabra?`Palabra: ${esc(v.palabra)}`:'Poner palabra'}</button><button class="btn ghost sm" id="rFec">${v.publicar_en?'Sale '+fechaHora(v.publicar_en):'Poner fecha'}</button><button class="btn ghost sm ${v.estado==='aprobado'?'':'hide'}" id="rPub">${v.publicado_en?'Quitar publicado':'Marcar publicado'}</button><button class="btn danger sm" id="rDel">Borrar</button>`
+          : `${saleTxt(v)?`<span class="small">${esc(saleTxt(v))}</span>`:''}<span class="vstate ${v.estado}" id="rEstTxt">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar</button>`:''}`}
       </div>
     </div>
     <div class="review">
-      <div class="player"><video id="rV" ${url.signedUrl?`src="${url.signedUrl}"`:''} controls playsinline preload="metadata"></video><div class="marks" id="rMarks"></div></div>
+      <div class="player">${!unVideo&&piezas.length>1?`<div class="tiras"><button class="btn ghost sm" id="rAnt" aria-label="Anterior">${I.left}</button><div id="rTiras"></div><button class="btn ghost sm" id="rSig" aria-label="Siguiente">${I.right}</button></div>`:''}<div id="rPz"></div>${unVideo?'<div class="marks" id="rMarks"></div>':''}</div>
       <div class="card">
-        ${equipo?`<div id="rCorr" class="${v.estado==='cambios'?'':'hide'}"><label class="zona alta" id="rZona" style="margin-top:0">${I.upload}<span><b>Arrastra aquí la versión corregida</b><br>o haz clic para buscarla</span><input type="file" accept="video/*" class="hide"></label></div>`:''}
-        <div style="font-weight:700;margin-bottom:10px">Añadir cambio en <span class="now-badge" id="rNow">0:00</span></div>
-        <textarea id="rTxt" rows="3" placeholder="Ej: aquí el subtítulo tapa la cara, súbelo un poco"></textarea>
+        ${equipo?`<div id="rCorr" class="${v.estado==='cambios'?'':'hide'}">${zonaHTML(t,true,'id="rZona"')}</div>`:''}
+        <div style="font-weight:700;margin-bottom:10px">Añadir cambio en <span class="now-badge" id="rNow"></span></div>
+        <textarea id="rTxt" rows="3" placeholder="Ej: ${unVideo?'aquí el subtítulo tapa la cara, súbelo un poco':'cambiar el título por uno más corto'}"></textarea>
         <button class="btn" id="rAdd" style="width:100%;margin-top:10px;justify-content:center">Guardar cambio</button>
         <div class="blkhead" style="margin:20px 0 10px"><h3 class="blk">Cambios</h3><span class="small" id="rCnt"></span></div>
         <div class="comments" id="rList"></div>
       </div>
     </div>`);
-  const vid=$('#rV');
+  let n=0, vid=null, cms=[];
+  const aqui=()=>({ segundo:vid?Math.round(vid.currentTime*10)/10:0, ...(unVideo?{}:{ pieza:n+1 }) });
+  const ahora=()=>{ $('#rNow').textContent=donde(v,aqui()); };
+  const tiras=()=>{ const T=$('#rTiras'); if(!T) return;
+    T.innerHTML=piezas.map((_,i)=>{ const p=cms.filter(c=>!c.resuelto && (c.pieza||1)===i+1).length; return `<button class="tira ${i===n?'on':''}" data-p="${i}" aria-label="${C.pieza} ${i+1}${p?`, ${p} cambio(s)`:''}" aria-current="${i===n}">${i+1}${p?`<i>${p}</i>`:''}</button>`; }).join('');
+    T.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>poner(+b.dataset.p)); $('#rAnt').disabled=n===0; $('#rSig').disabled=n===piezas.length-1; };
+  const poner=(i,seg=0)=>{ n=Math.max(0,Math.min(piezas.length-1,i)); const u=esc(urls[n]);
+    if(unVideo || rutaVideo(piezas[n])){ $('#rPz').innerHTML=`<video id="rV" ${u?`src="${u}"`:''} controls playsinline preload="metadata"></video>`; vid=$('#rV'); vid.ontimeupdate=ahora; vid.onloadedmetadata=()=>{ if(seg) vid.currentTime=seg; if(unVideo) lista(); }; }
+    else { vid=null; $('#rPz').innerHTML=`<img src="${u}" alt="${C.pieza} ${n+1} de ${piezas.length}">`; }
+    ahora(); tiras(); };
   $('#rVolver').onclick=e=>{ e.preventDefault(); vuelta(); };
-  vid.ontimeupdate=()=>$('#rNow').textContent=tc(vid.currentTime);
-  $('#rTxt').onfocus=()=>vid.pause();
-  const pintar = async ()=>{
-    const { data:cms, error } = await sb.from('comentarios').select('*').eq('video_id', v.id).order('segundo'); if(error) return err(error);
+  $('#rAnt')?.addEventListener('click',()=>poner(n-1)); $('#rSig')?.addEventListener('click',()=>poner(n+1));
+  $('#rTxt').onfocus=()=>vid?.pause();
+  const lista=()=>{
     $('#rCnt').textContent = `${cms.filter(c=>!c.resuelto).length} pendientes`;
     const autor = c => { if(!equipo) return c.autor===st.user.id ? 'Tú' : 'Replay'; const p=nombreDe(c.autor); return p ? p.nombre : 'Cliente'; };
-    $('#rList').innerHTML = cms.map(c=>`<div class="cm ${c.resuelto?'res':''}"><span class="tc" data-s="${c.segundo}">${tc(c.segundo)}</span>${esc(c.texto)}
+    $('#rList').innerHTML = cms.map(c=>`<div class="cm ${c.resuelto?'res':''}"><span class="tc" data-s="${c.segundo}" data-z="${c.pieza||1}">${donde(v,c)}</span>${esc(c.texto)}
       <div class="by"><span>${esc(autor(c))}${c.resuelto?' · corregido':''}</span>${equipo?`<button class="btn ghost sm" data-res="${c.id}" data-val="${c.resuelto?0:1}">${c.resuelto?'Reabrir':'✓ Corregido'}</button>`:''}</div></div>`).join('') || '<div class="small">Aún no hay cambios.</div>';
-    const dur = vid.duration || Math.max(1, ...cms.map(c=>+c.segundo+1));
-    $('#rMarks').innerHTML = cms.map(c=>`<span class="mk ${c.resuelto?'ok':''}" data-s="${c.segundo}" title="${tc(c.segundo)} · ${esc(c.texto)}" style="left:${Math.min(98,Math.max(2,c.segundo/dur*100))}%"></span>`).join('');
-    $('#main').querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{ vid.currentTime=+el.dataset.s; vid.pause(); });
+    if(unVideo){ const dur = vid?.duration || Math.max(1, ...cms.map(c=>+c.segundo+1));
+      $('#rMarks').innerHTML = cms.map(c=>`<span class="mk ${c.resuelto?'ok':''}" data-s="${c.segundo}" title="${tc(c.segundo)} · ${esc(c.texto)}" style="left:${Math.min(98,Math.max(2,c.segundo/dur*100))}%"></span>`).join(''); }
+    $('#main').querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{ if(unVideo){ vid.currentTime=+el.dataset.s; vid.pause(); } else poner(+el.dataset.z-1, +el.dataset.s); });
     $('#main').querySelectorAll('[data-res]').forEach(b=>b.onclick=async()=>{ const r=await sb.from('comentarios').update({resuelto:b.dataset.val==='1'}).eq('id',b.dataset.res); if(r.error) return err(r.error); pintar(); });
+    tiras();
   };
-  vid.onloadedmetadata=pintar; pintar();
+  const pintar = async ()=>{
+    const r = await sb.from('comentarios').select('*').eq('video_id', v.id).order('segundo'); if(r.error) return err(r.error);
+    if(!$('#rList')) return;
+    cms=[...r.data].sort(ordenCambios); lista();
+  };
+  poner(0); pintar();
   $('#rAdd').onclick=async()=>{
     const texto=$('#rTxt').value.trim(); if(!texto) return toast('Escribe el cambio');
-    const r=await sb.from('comentarios').insert({ video_id:v.id, segundo:Math.round(vid.currentTime*10)/10, texto, autor:st.user.id }); if(r.error) return err(r.error);
+    const en=aqui(), r=await sb.from('comentarios').insert({ video_id:v.id, ...en, texto, autor:st.user.id }); if(r.error) return err(r.error);
     $('#rTxt').value='';
     if(!equipo && v.estado==='en_revision'){ await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'cambios' }); v.estado='cambios'; const e=$('#rEstTxt'); if(e){ e.className='vstate cambios'; e.textContent=VESTADOS.cambios; } }
-    pintar(); toast('Cambio guardado en '+tc(vid.currentTime));
+    pintar(); toast('Cambio guardado en '+donde(v,en));
   };
   if(equipo){
-    const zc=$('#rZona'), subC=f=>{ vid.pause(); subirCorregido(v, f, zc, ()=>abrirRevision(v)); }; zc.querySelector('input').onchange=e=>subC(e.target.files[0]); soltar(zc, subC);
-    $('#rRen').onclick=async()=>{ const t=prompt('Nuevo nombre del video:', v.titulo); if(!t?.trim()) return;
+    const zc=$('#rZona'); conectarZona(zc, t, L=>{ vid?.pause(); subirCorregido(v, L, zc, ()=>abrirRevision(v)); });
+    $('#rRen').onclick=async()=>{ const t=prompt('Nuevo nombre:', v.titulo); if(!t?.trim()) return;
       const r=await sb.from('videos').update({titulo:t.trim()}).eq('id',v.id); if(r.error) return err(r.error); v.titulo=t.trim(); $('#main h2.title').textContent=v.titulo; toast('Nombre cambiado'); };
-    // Palabra que comenta la gente en este video: así un lead que entra solo se une a su video
-    $('#rPal').onclick=async()=>{ const t=prompt('Palabra que tiene que comentar la gente en este video (sin espacios). Vacía = ninguna.', v.palabra||''); if(t===null) return;
+    // Palabra que comenta la gente en este contenido: así un lead que entra solo se une a lo que lo trajo
+    $('#rPal').onclick=async()=>{ const t=prompt('Palabra que tiene que comentar o enviar la gente (sin espacios). Vacía = ninguna.', v.palabra||''); if(t===null) return;
       const p=limpiaPalabra(t);
       if(p && (p.length<2 || p.length>20)) return toast('Usa entre 2 y 20 letras o números');
       const r=await sb.from('videos').update({palabra:p}).eq('id',v.id);
-      if(r.error) return r.error.code==='23505' ? toast('Otro video de este cliente ya usa esa palabra') : ['PGRST204','42703'].includes(r.error.code) ? toast('Falta activar los leads automáticos') : err(r.error);
+      if(r.error) return r.error.code==='23505' ? toast('Otro contenido de este cliente ya usa esa palabra') : ['PGRST204','42703'].includes(r.error.code) ? toast('Falta activar los leads automáticos') : err(r.error);
       v.palabra=p; $('#rPal').textContent=p?'Palabra: '+p:'Poner palabra'; toast(p?'Palabra guardada':'Palabra quitada'); };
     $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; $('#rPub').classList.toggle('hide',v.estado!=='aprobado'); $('#rCorr').classList.toggle('hide',v.estado!=='cambios'); toast('Estado actualizado'); };
     const fechas=async(d,aviso)=>{ const r=await sb.from('videos').update(d).eq('id',v.id); if(r.error){ faltaBase(r.error)?toast('Falta activar los guiones en la base de datos'):err(r.error); return false; }
@@ -1240,15 +1337,17 @@ async function abrirRevision(v){
     $('#rPub').onclick=()=>fechas({ publicado_en:v.publicado_en?null:new Date().toISOString() }, v.publicado_en?'Ya no figura como publicado':'Marcado como publicado');
     $('#rFec').onclick=()=>modal(`<h3>Cuándo se publica</h3><label>Día y hora</label><input id="fF" type="datetime-local" value="${paraCampo(v.publicar_en)}"><div class="acts"><button class="btn ghost" id="fX">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`, (ov,cerrar)=>{
       ov.querySelector('#fX').onclick=cerrar; ov.querySelector('#fOk').onclick=async()=>{ if(await fechas({ publicar_en:deCampo(ov.querySelector('#fF').value) },'Fecha guardada')) cerrar(); }; });
-    $('#rDel').onclick=async()=>{ if(!confirm('¿Borrar este video y sus comentarios? No se puede deshacer.')) return;
-      await sb.storage.from('videos').remove([v.storage_path]); const r=await sb.from('videos').delete().eq('id',v.id); if(r.error) return err(r.error); vuelta(); };
+    $('#rDel').onclick=async()=>{ if(!confirm('¿Borrar este contenido y sus comentarios? No se puede deshacer.')) return;
+      await sb.storage.from('videos').remove(archivosDe(v)); const r=await sb.from('videos').delete().eq('id',v.id); if(r.error) return err(r.error); vuelta(); };
   } else {
-    $('#rAprobar')?.addEventListener('click', async()=>{ if(!confirm('¿Aprobar este video tal como está?')) return;
-      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Video aprobado!'+(v.publicar_en?' '+saleTxt(v):'')); volver(); });
+    $('#rAprobar')?.addEventListener('click', async()=>{ if(!confirm('¿Aprobar este contenido tal como está?')) return;
+      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Aprobado!'+(v.publicar_en?' '+saleTxt(v):'')); volver(); });
   }
 }
 /* ================= GUIONES Y VIDEO CRUDO =================
-   Borrador (solo equipo) -> Por grabar (lo ve el cliente) -> el cliente sube el crudo -> aparece en "Videos y revisiones" para editar.
+   Borrador (solo equipo) -> Por grabar (lo ve el cliente) -> el cliente sube el crudo -> aparece en "Contenido y revisiones" para editar.
+   Carruseles y posts no se graban: Borrador -> Por diseñar -> se suben las imágenes.
+   Las historias no van aquí: su guion se escribe en el Calendario y no las revisa el cliente.
    Base: servidor/guiones.sql */
 const CRUDO_MAX_MB = 50; // tope del plan gratis de Supabase. Al pasar a un plan pago, subirlo aquí y en Supabase (Storage > Settings)
 const GESTADOS = {borrador:'Borrador',por_grabar:'Por grabar',grabado:'Por editar'};
@@ -1258,7 +1357,10 @@ const deCampo = v => v ? new Date(v).toISOString() : null;
 const limpiaPalabra = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')||null;
 const faltaBase = e => ['42P01','42703','PGRST204','PGRST205'].includes(e?.code);
 const saleTxt = v => v.publicado_en ? 'Publicado '+fechaHora(v.publicado_en) : v.publicar_en ? 'Sale '+fechaHora(v.publicar_en) : '';
-const cartelGuion = (g,v) => v ? `<span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${!st.esEquipo&&g.estado==='grabado'?'En edición':GESTADOS[g.estado]}</span>`;
+// Carruseles y posts no se graban: sin crudo, lo que falta es diseñarlos
+const estadoGuion = g => g.estado!=='grabado' ? GESTADOS[g.estado] : cat(g)!=='video' && !g.crudo_en ? (st.esEquipo?'Por diseñar':'En diseño') : (st.esEquipo?'Por editar':'En edición');
+const seGraba = t => t==='video';
+const cartelGuion = (g,v)=> v ? `<span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${estadoGuion(g)}</span>`;
 
 async function leerGuiones(cliente_id){
   let q=sb.from('guiones').select('*').order('created_at',{ascending:false}); if(cliente_id) q=q.eq('cliente_id',cliente_id);
@@ -1268,17 +1370,18 @@ async function leerGuiones(cliente_id){
 }
 function tarjetaGuion(g,v){
   const sale=saleTxt(v||g);
-  return `<div class="card click" data-g="${g.id}" style="padding:16px"><div class="row" style="justify-content:space-between;margin-bottom:10px">${cartelGuion(g,v)}${g.red?`<span class="pill">${esc(g.red)}</span>`:''}</div>
+  return `<div class="card click" data-g="${g.id}" style="padding:16px"><div class="row" style="justify-content:space-between;margin-bottom:10px">${cartelGuion(g,v)}<span class="row" style="gap:6px">${pillCat(g)}${g.red?`<span class="pill">${esc(g.red)}</span>`:''}</span></div>
     <div style="font-weight:700">${esc(g.titulo)}</div>${g.gancho?`<div class="small" style="margin-top:6px">${esc(g.gancho)}</div>`:''}${sale?`<div class="small" style="margin-top:10px;color:var(--txt)">${esc(sale)}</div>`:''}</div>`;
 }
 async function tabGuiones(c){
   const [G,{ data:vids }] = await Promise.all([leerGuiones(c.id), sb.from('videos').select('*').eq('cliente_id',c.id)]);
   if(!G){ $('#cBody').innerHTML='<div class="empty">Este apartado se está preparando: falta activarlo en la base de datos.</div>'; return; }
   const V=vids||[], vd=g=>V.find(v=>v.id===g.video_id);
-  $('#cBody').innerHTML = `<div class="head" style="margin-bottom:16px;align-items:center"><div class="small">Escribe el guion y envíalo. El cliente lo graba y sube el video crudo, que aparece en “Videos y revisiones”.</div>
+  $('#cBody').innerHTML = `<div class="head" style="margin-bottom:16px;align-items:center">${filtroCat(G)}
       <button class="btn" id="gNuevo">${I.plus} Nuevo guion</button></div>
-    <div class="grid g3">${G.map(g=>tarjetaGuion(g,vd(g))).join('')||'<div class="empty">Todavía no hay guiones</div>'}</div>`;
-  $('#gNuevo').onclick=()=>editarGuion(c,{});
+    <div class="grid g3">${G.filter(enCat).map(g=>tarjetaGuion(g,vd(g))).join('')||'<div class="empty">Todavía no hay guiones aquí</div>'}</div>`;
+  enlazarCat(()=>ir('clientes'));
+  $('#gNuevo').onclick=()=>editarGuion(c,{ tipo:st.cat||'video' });
   $('#cBody').querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>{ const g=G.find(x=>x.id===el.dataset.g); editarGuion(c,g,vd(g)); });
 }
 function editarGuion(c,g,v){
@@ -1287,55 +1390,65 @@ function editarGuion(c,g,v){
   pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">${esc(c.nombre)}</a> ${I.right.replace('<svg','<svg width="12"')} Guiones</div><h2 class="title">${nuevo?'Nuevo guion':esc(g.titulo)}</h2></div>
       <div class="row">${nuevo?'':cartelGuion(g,v)}${g.crudo_en?`<button class="btn ghost sm" id="gCrudo">${I.video} Abrir crudo</button>`:''}</div></div>
     <div class="grid g2">
-      <div class="card"><label>Título</label><input id="gT" maxlength="160" value="${esc(g.titulo||'')}" placeholder="Ej: Reel 4 · Miedo al dentista">
+      <div class="card"><label>Categoría</label><select id="gK" ${nuevo||g.estado==='borrador'&&!v?'':'disabled'}>${Object.entries(CATS).map(([k,x])=>`<option value="${k}" ${k===cat(g)?'selected':''}>${x.n}</option>`).join('')}</select>
+        <label>Título</label><input id="gT" maxlength="160" value="${esc(g.titulo||'')}" placeholder="Ej: Reel 4 · Miedo al dentista">
         <label>Gancho</label><textarea id="gG" rows="2" maxlength="500">${esc(g.gancho||'')}</textarea>
-        <label>Guion, separado en partes</label><textarea id="gX" rows="14" maxlength="12000">${esc(g.texto||'')}</textarea></div>
-      <div class="card"><label>Cómo y dónde grabarlo</label><textarea id="gC" rows="5" maxlength="2000" placeholder="Ej: en el consultorio, de pie, celular en vertical">${esc(g.como_grabar||'')}</textarea>
+        <label id="gLx"></label><textarea id="gX" rows="14" maxlength="12000">${esc(g.texto||'')}</textarea></div>
+      <div class="card"><label id="gLc"></label><textarea id="gC" rows="5" maxlength="2000">${esc(g.como_grabar||'')}</textarea>
         <div class="two"><div><label>Red</label><select id="gR"><option value="">Sin elegir</option>${REDES.map(r=>`<option ${r===g.red?'selected':''}>${r}</option>`).join('')}</select></div>
         <div><label>Palabra que comentan</label><input id="gP" maxlength="20" value="${esc(g.palabra||'')}" placeholder="Ej: BLANCO" ${v?'disabled':''}></div></div>
         <label>Cuándo se publica</label><input id="gF" type="datetime-local" value="${paraCampo((v||g).publicar_en)}">
         <div class="row" style="margin-top:18px"><button class="btn ${nuevo||g.estado==='borrador'?'ghost':''}" id="gOk">${nuevo||g.estado==='borrador'?'Guardar borrador':'Guardar cambios'}</button>
-          ${nuevo||g.estado==='borrador'?`<button class="btn" id="gEnv">Enviar al cliente</button>`:!v&&g.estado==='grabado'?`<button class="btn ghost" id="gRe">Pedir otra grabación</button>`:''}</div>
+          ${nuevo||g.estado==='borrador'?`<button class="btn" id="gEnv">Enviar al cliente para grabar</button><button class="btn" id="gDis">Pasar a diseño</button>`:!v&&g.estado==='grabado'&&seGraba(cat(g))?`<button class="btn ghost" id="gRe">Pedir otra grabación</button>`:''}</div>
         ${nuevo?'':`<div class="row" style="margin-top:22px">${g.crudo_path&&v?.estado==='aprobado'?'<button class="btn danger sm" id="gLib">Borrar crudo y liberar espacio</button>':''}<button class="btn danger sm" id="gDel">Borrar guion</button></div>`}${v?'':'<div id="gSubE" style="margin-top:24px;border-top:1px solid var(--line);padding-top:8px"></div>'}</div>
     </div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   $('#main .page').addEventListener('input',()=>{ sucio=true; });
+  const tipoG=()=>$('#gK').value, porTipo=()=>{ const t=tipoG();
+    $('#gLx').textContent={video:'Guion, separado en partes',carrusel:'Texto de cada slide',post:'Texto de la imagen'}[t];
+    $('#gX').placeholder={video:'',carrusel:'SLIDE 1\nPortada con el gancho\n\nSLIDE 2\n…',post:''}[t];
+    $('#gLc').textContent=t==='video'?'Cómo y dónde grabarlo':'Indicaciones de diseño';
+    $('#gC').placeholder=seGraba(t)?'Ej: en el consultorio, de pie, celular en vertical':'Ej: fondo negro, título grande, foto del equipo en la portada';
+    $('#gEnv')?.classList.toggle('hide',!seGraba(t)); $('#gDis')?.classList.toggle('hide',t==='video'); };
+  porTipo(); $('#gK').onchange=()=>{ porTipo(); if(cajaE) pintarE(); };
   const guardar=async(estado,aviso)=>{
-    const f={ titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, como_grabar:$('#gC').value.trim()||null, red:$('#gR').value||null, palabra:limpiaPalabra($('#gP').value), publicar_en:deCampo($('#gF').value) };
+    const f={ tipo:tipoG(), titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, como_grabar:$('#gC').value.trim()||null, red:$('#gR').value||null, palabra:limpiaPalabra($('#gP').value), publicar_en:deCampo($('#gF').value) };
     if(!f.titulo) return toast('Escribe un título');
     if(f.palabra && f.palabra.length<2) return toast('La palabra necesita 2 letras o más');
-    if(estado==='por_grabar' && !f.texto && !f.gancho) return toast('Escribe el guion antes de enviarlo');
+    if(estado && !f.texto && !f.gancho) return toast('Escribe el guion antes de enviarlo');
     if(estado) f.estado=estado;
     const r = nuevo ? await sb.from('guiones').insert({ ...f, cliente_id:c.id }) : await sb.from('guiones').update(f).eq('id',g.id); if(r.error) return err(r.error);
     if(v){ const r2=await sb.from('videos').update({ publicar_en:f.publicar_en }).eq('id',v.id); if(r2.error) return err(r2.error); }
     toast(aviso); vuelta(); };
   const cajaE=$('#gSubE'), pintarE=()=>{
-    if(nuevo){ cajaE.innerHTML='<label>Video crudo</label><p class="small">Guarda el guion y después podrás subir aquí el video grabado.</p>'; return; }
-    if(g.crudo_en){
-      cajaE.innerHTML=`<label>Video editado</label><div id="vUp"></div><label class="zona alta" id="gZonaV">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" id="gFileV" accept="video/*" class="hide"></label><p class="small">El crudo llegó ${fechaHora(g.crudo_en)}.</p><button class="btn ghost sm" id="gOtro">Cambiar el crudo</button>`;
-      const subirV=f=>{ if(!f) return; if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); st.tabCliente='videos'; subirVideo(c, f, g); };
-      $('#gFileV').onchange=e=>subirV(e.target.files[0]); soltar($('#gZonaV'), subirV); $('#gOtro').onclick=()=>pintarCrudo(); return;
+    const t=tipoG();
+    if(nuevo){ cajaE.innerHTML=`<label>${t==='video'?'Video':'Archivos'}</label><p class="small">Guarda el guion y después podrás subirlo aquí.</p>`; return; }
+    if(g.estado==='grabado' || !seGraba(t)){
+      cajaE.innerHTML=`<label>${t==='video'?'Video editado':CATS[t].n+' terminado'}</label><div id="vUp"></div>${zonaHTML(t,false,'id="gZonaV"')}${g.crudo_en?`<p class="small">El crudo llegó ${fechaHora(g.crudo_en)}.</p><button class="btn ghost sm" id="gOtro">Cambiar el crudo</button>`:''}`;
+      conectarZona($('#gZonaV'), t, L=>{ if(sucio) return toast('Guarda los cambios del guion antes de subir'); st.tabCliente='videos'; subirContenido(c, L, { tipo:t, g }); });
+      $('#gOtro')?.addEventListener('click',()=>pintarCrudo()); return;
     }
     pintarCrudo();
   }, pintarCrudo=()=>{
     cajaE.innerHTML=`<label>Video crudo</label><p class="small">${g.crudo_en?'Llegó '+fechaHora(g.crudo_en)+'. Está por editar.':'Lo sube el cliente desde su panel, o lo subes tú aquí.'}</p>
       <label class="zona" id="gZonaE">${I.upload}<span><b>${g.crudo_en?'Cambiar video':'Subir video'}</b> Arrástralo aquí o haz clic para buscarlo</span><input type="file" id="gFileE" accept="video/*,.mp4,.mov" class="hide"></label><div class="row"><button class="btn ghost" id="gLinkE">Pegar link</button></div>`;
     const listo=async d=>{ const r=await sb.from('guiones').update({ estado:'grabado', crudo_path:null, crudo_link:null, ...d, crudo_en:new Date().toISOString() }).eq('id',g.id); if(r.error) throw r.error;
-      toast('Video recibido: ya está por editar'); if(cajaE.isConnected){ sucio=false; st.tabCliente='videos'; ir('clientes'); } };
+      toast('Recibido: ya está por editar'); if(cajaE.isConnected){ sucio=false; st.tabCliente='videos'; ir('clientes'); } };
     $('#gFileE').onclick=e=>{ if(sucio){ e.preventDefault(); toast('Guarda los cambios del guion antes de subir el video'); } };
     const subirE=f=>{ if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); subirCrudo(g, f, cajaE, { listo:p=>listo({ crudo_path:p }), fallo:()=>{ if(cajaE.isConnected) pintarCrudo(); }, grande:x=>toast(x+' Usa un link.') }); };
-    $('#gFileE').onchange=e=>subirE(e.target.files[0]); soltar($('#gZonaE'), subirE);
+    conectarZona($('#gZonaE'), 'video', L=>subirE(L[0]));
     $('#gLinkE').onclick=async()=>{ if(sucio) return toast('Guarda los cambios del guion antes de enviar el link'); const l=prompt('Link del video (Drive, Dropbox o WeTransfer):','')?.trim(); if(!l) return;
       if(!/^https:\/\/[^\s"<>]+$/i.test(l)) return toast('Pega un link que empiece con https://'); try{ await listo({ crudo_link:l }); }catch(x){ err(x); } };
   };
   if(cajaE){ cajaE.addEventListener('input',e=>e.stopPropagation()); pintarE(); }
   $('#gOk').onclick=()=>guardar(null,'Guion guardado');
   $('#gEnv')?.addEventListener('click',()=>guardar('por_grabar','Listo: el cliente ya lo ve en su panel'));
+  $('#gDis')?.addEventListener('click',()=>guardar('grabado','Listo: ya está en “Por hacer”, para diseñar'));
   $('#gRe')?.addEventListener('click',()=>guardar('por_grabar','El cliente ya puede subir otra grabación'));
   $('#gCrudo')?.addEventListener('click',()=>abrirCrudo(g));
   $('#gLib')?.addEventListener('click',async()=>{ if(!confirm('¿Borrar el video crudo? El video editado se queda. No se puede deshacer.')) return;
     try{ await borrarCrudos(g); }catch(e){ return err(e); } const r=await sb.from('guiones').update({ crudo_path:null, crudo_en:null }).eq('id',g.id); if(r.error) return err(r.error); toast('Crudo borrado'); vuelta(); });
-  $('#gDel')?.addEventListener('click',async()=>{ if(!confirm('¿Borrar este guion y su video crudo? El video editado se queda. No se puede deshacer.')) return;
+  $('#gDel')?.addEventListener('click',async()=>{ if(!confirm('¿Borrar este guion y su video crudo? El contenido ya terminado se queda. No se puede deshacer.')) return;
     try{ await borrarCrudos(g); }catch(e){ return err(e); } const r=await sb.from('guiones').delete().eq('id',g.id); if(r.error) return err(r.error); toast('Guion borrado'); vuelta(); });
 }
 // Borra todo lo que el cliente subió para un guion (también las tomas que reemplazó)
@@ -1377,7 +1490,6 @@ async function subirPorPartes(bucket, path, file, onP){
 // Sube el video crudo de un guion mostrando el avance en "caja". La usan el cliente y el equipo.
 async function subirCrudo(g, f, caja, { listo, fallo, grande }){
   if(!f) return;
-  if(!esVideo(f)) return toast('Elige un archivo de video');
   const mb=f.size/1048576; if(mb>CRUDO_MAX_MB) return grande(`El video pesa ${Math.ceil(mb)} MB y el máximo es ${CRUDO_MAX_MB} MB.`);
   const path=g.cliente_id+'/'+g.id+'/'+Date.now()+'-'+f.name.normalize('NFD').replace(/[^\w.-]+/g,'_').slice(-80);
   caja.innerHTML=`<label>Subiendo el video</label><p class="small">${mb.toFixed(1)} MB. No cierres esta pantalla. <b id="gPct" style="color:#fff">0%</b></p><div class="progress"><i id="gBar"></i></div>`;
@@ -1392,19 +1504,21 @@ async function subirCrudo(g, f, caja, { listo, fallo, grande }){
 async function vGuionesCliente(){
   const [G,{ data:vids }]=await Promise.all([leerGuiones(), sb.from('videos').select('*')]), V=vids||[], vd=g=>V.find(v=>v.id===g.video_id);
   const orden=g=>g.estado==='por_grabar'?0:g.video_id?2:1, L=[...(G||[])].sort((a,b)=>orden(a)-orden(b));
-  pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Guiones</h2><div class="sub">Abre un guion, graba el video y súbelo aquí. Nosotros lo editamos y te avisamos en “Mis videos”.</div></div></div>
-    <div class="grid g3">${L.map(g=>tarjetaGuion(g,vd(g))).join('')||`<div class="empty">${G?'Todavía no tienes guiones.':'Este apartado se está preparando.'}</div>`}</div>`);
+  pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Guiones</h2><div class="sub">Los que dicen “Por grabar” los grabas y los subes aquí. Del resto nos encargamos nosotros: lo terminado aparece en “Mi contenido”.</div></div></div>
+    <div style="margin-bottom:18px">${filtroCat(L)}</div><div class="grid g3">${L.filter(enCat).map(g=>tarjetaGuion(g,vd(g))).join('')||`<div class="empty">${G?'Todavía no hay guiones aquí.':'Este apartado se está preparando.'}</div>`}</div>`);
+  enlazarCat(()=>irC('c_guiones'));
   $('#main').querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>{ const g=L.find(x=>x.id===el.dataset.g); verGuion(g,vd(g)); });
 }
 function verGuion(g,v){
   anotar({ g:g.id });
   const sale=saleTxt(v||g), bloque=(t,x,gr)=>x?`<label>${t}</label><div class="guion ${gr?'gr':''}">${esc(x)}</div>`:'';
-  pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">Guiones</a> ${I.right.replace('<svg','<svg width="12"')} ${esc(g.red||'Video')}</div><h2 class="title">${esc(g.titulo)}</h2>${sale?`<div class="sub">${esc(sale)}</div>`:''}</div>${cartelGuion(g,v)}</div>
+  pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">Guiones</a> ${I.right.replace('<svg','<svg width="12"')} ${CATS[cat(g)].n}${g.red?' · '+esc(g.red):''}</div><h2 class="title">${esc(g.titulo)}</h2>${sale?`<div class="sub">${esc(sale)}</div>`:''}</div>${cartelGuion(g,v)}</div>
     <div class="grid g2"><div class="card">${bloque('Gancho',g.gancho,1)}${bloque('Guion',g.texto)}</div>
-      <div class="card">${bloque('Cómo grabarlo',g.como_grabar)}<div id="gSub"></div></div></div>`);
+      <div class="card">${bloque(seGraba(cat(g))?'Cómo grabarlo':'Cómo va a ser',g.como_grabar)}<div id="gSub"></div></div></div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   const caja=$('#gSub');
-  if(v){ caja.innerHTML='<label>Tu video</label><p class="small">Ya está editado.</p><button class="btn" id="gVer">Ver video</button>'; $('#gVer').onclick=()=>abrirRevision(v); return; }
+  if(v){ caja.innerHTML='<label>Tu contenido</label><p class="small">Ya está terminado.</p><button class="btn" id="gVer">Ver y revisar</button>'; $('#gVer').onclick=()=>abrirRevision(v); return; }
+  if(g.estado==='grabado' && !g.crudo_en){ caja.innerHTML='<label>En diseño</label><p class="small">No tienes que hacer nada. Cuando esté listo aparece en “Mi contenido” para que lo revises.</p>'; return; }
   const pintar=()=>{
     caja.innerHTML=`<label>Video grabado</label>${g.estado==='grabado'?`<p class="small">Lo recibimos el ${fechaHora(g.crudo_en)}. Ya lo estamos editando. Si te equivocaste de video, sube otro.</p>`:`<p class="small">Sube el video tal como salió de la cámara, en MP4 o MOV. Máximo ${CRUDO_MAX_MB} MB.</p>`}
       <label class="zona" id="gZona">${I.upload}<span><b>${g.estado==='grabado'?'Cambiar video':'Subir video'}</b> Toca para elegirlo o arrástralo aquí</span><input type="file" id="gFile" accept="video/*,.mp4,.mov" class="hide"></label>
@@ -1413,7 +1527,7 @@ function verGuion(g,v){
     $('#gLinkOk').onclick=()=>{ const l=$('#gLink').value.trim(); if(!/^https:\/\/[^\s"<>]+$/i.test(l)) return toast('Pega un link que empiece con https://'); entregar({ p_link:l }); };
     const subir=f=>subirCrudo(g, f, caja, { listo:p=>entregar({ p_path:p }), fallo:()=>{ if(caja.isConnected) pintar(); },
       grande:x=>{ $('#gEstado').innerHTML=`<p class="small" style="color:#fff">${x} Súbelo a Drive y pega el link aquí arriba.</p>`; $('#gAlt').open=true; } });
-    $('#gFile').onchange=e=>subir(e.target.files[0]); soltar($('#gZona'), subir);
+    conectarZona($('#gZona'), 'video', L=>subir(L[0]));
   };
   pintar();
 }
@@ -1437,7 +1551,7 @@ async function tabAcceso(c){
         <h3 class="blk">${I.alert} Qué ve el cliente</h3>
         <div class="list" style="margin-top:8px">
           <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>Sus guiones</b><span>Los que le enviaste. Desde ahí sube el video grabado</span></div></div>
-          <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>Sus videos editados</b><span>Los reproduce y deja cambios en el segundo exacto</span></div></div>
+          <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>Su contenido terminado</b><span>Videos, carruseles y posts. Los revisa, deja cambios y los aprueba</span></div></div>
           <div class="li"><span class="st hecho">Sí</span><div class="tt"><b>En qué estamos este mes</b><span>Las tareas por semana y si están hechas</span></div></div>
           <div class="li"><span class="st libre">No</span><div class="tt"><b>Quién hace cada cosa</b><span>Los nombres del equipo solo los ve el equipo</span></div></div>
           <div class="li"><span class="st libre">No</span><div class="tt"><b>Otros clientes ni la agencia</b><span>Nada de las redes de la agencia ni del nivel</span></div></div>
@@ -1535,7 +1649,7 @@ async function vEquipo(){
     <div class="grid g3">
       ${grupo('socio', `${I.key} Socios`, 'Ven y editan todo: dinero, clientes, cuentas.')}
       ${grupo('trabajador', `${I.users} Trabajadores`, 'Calendario, tareas, videos y redes. Sin dinero ni cuentas.')}
-      ${grupo('cliente', `${I.video} Clientes`, 'Solo sus videos y su progreso.')}
+      ${grupo('cliente', `${I.video} Clientes`, 'Solo su contenido y su progreso.')}
     </div>${tarjetaCopia()}`);
   enlazarGen($('#main')); enlazarCopia();
   $('#pRol').onchange=e=>$('#pCliBox').classList.toggle('hide', e.target.value!=='cliente');
@@ -1589,7 +1703,7 @@ async function tabLeads(c, dentro, recargar){
   const L=ls||[], V=vids||[];
   const ganados=L.filter(l=>l.etapa===P.gana), perdidos=L.filter(l=>PERDIDAS.includes(l.etapa));
   const fact=ganados.reduce((a,l)=>a+Number(l.monto||0),0);
-  const origen = l => l.video_id ? (V.find(v=>v.id===l.video_id)?.titulo||'Video del CRM') : (l.contenido||'');
+  const origen = l => l.video_id ? (V.find(v=>v.id===l.video_id)?.titulo||'Contenido del CRM') : (l.contenido||'');
   const cuenta = (arr, k) => Object.entries(arr.reduce((o,l)=>{ const x=k(l); if(x) o[x]=(o[x]||0)+1; return o; },{})).sort((a,b)=>b[1]-a[1]);
   const porRed=cuenta(L,l=>l.red);
   // Por cada contenido: cuántos leads trajo, cuántos compraron y cuánto dinero dejó
@@ -1625,7 +1739,7 @@ async function tabLeads(c, dentro, recargar){
     <p class="small" style="margin:0 0 12px">Primero, lo que más dinero dejó en el mes.${sinCont?` ${sinCont===1?'Hay 1 lead':`Hay ${sinCont} leads`} sin contenido anotado: ábrelo y elige qué lo trajo.`:''}</p>
     ${porCont.length?`<div class="lwrap"><table class="ltab tcont">
       <thead><tr><th>Contenido</th><th class="num">Leads</th><th class="num">Ventas</th><th class="num">% que compró</th><th class="num">Vendido</th></tr></thead>
-      <tbody>${porCont.slice(0,10).map(x=>`<tr><td>${esc(x.t)}<span class="s2">${x.video?'Video del CRM':'Escrito a mano'}</span></td><td class="num">${x.n}</td><td class="num">${x.g}</td><td class="num">${pct(x.g,x.n)}%</td><td class="num">${dinero(x.m)}</td></tr>`).join('')}</tbody></table></div>`
+      <tbody>${porCont.slice(0,10).map(x=>`<tr><td>${esc(x.t)}<span class="s2">${x.video?'Contenido del CRM':'Escrito a mano'}</span></td><td class="num">${x.n}</td><td class="num">${x.g}</td><td class="num">${pct(x.g,x.n)}%</td><td class="num">${dinero(x.m)}</td></tr>`).join('')}</tbody></table></div>`
       :'<div class="empty">Cuando anotes qué contenido trajo a cada lead, aquí verás cuál vende más.</div>'}
     <div style="margin-top:16px">
       <div class="card"><h3 class="blk" style="margin-bottom:8px">De dónde llegan</h3><div class="barras">${porRed.map(([r,n])=>`<div class="li">${esc(r)}<b>${n}</b></div>`).join('')||'<div class="small">—</div>'}</div></div>
@@ -1659,7 +1773,7 @@ function editarLead(c, l, V, recargar){
       <div><label>Red</label><select id="lR"><option value="">—</option>${RED_LEAD.map(r=>`<option ${l.red===r?'selected':''}>${r}</option>`).join('')}</select></div>
     </div>
     <label>Contenido que lo trajo</label>
-    <select id="lV"><option value="">${V.length?'Ninguno de los videos del CRM':'—'}</option>${V.map(v=>`<option value="${v.id}" ${l.video_id===v.id?'selected':''}>${esc(v.titulo)}</option>`).join('')}</select>
+    <select id="lV"><option value="">${V.length?'Ninguno del CRM':'—'}</option>${V.map(v=>`<option value="${v.id}" ${l.video_id===v.id?'selected':''}>${esc(v.titulo)}</option>`).join('')}</select>
     <input id="lT" style="margin-top:8px" value="${esc(l.contenido||'')}" placeholder="O escríbelo: link del post, “historia con encuesta”, “referido”…">
     ${campos.map((x,i)=>`<label>${esc(x)}</label><input id="lX${i}" value="${esc(l.extra?.[x]||'')}">`).join('')}
     <div class="grid" style="gap:0 14px;grid-template-columns:1fr 1fr 1fr">
@@ -1742,7 +1856,7 @@ function menuCliente(){
   $('#side').innerHTML = `
     <div class="brand"><img src="logo.png" alt=""><b>replay<i>.</i></b></div>
     <div class="sec">Tu panel</div>
-    ${n('c_inicio',I.home,'Inicio')}${n('c_guiones',I.edit,'Guiones')}${n('c_videos',I.video,'Mis videos')}${n('c_leads',I.chart,'Leads y ventas')}${n('c_progreso',I.list,'Progreso del mes')}
+    ${n('c_inicio',I.home,'Inicio')}${n('c_guiones',I.edit,'Guiones')}${n('c_videos',I.video,'Mi contenido')}${n('c_leads',I.chart,'Leads y ventas')}${n('c_progreso',I.list,'Progreso del mes')}
     <div class="me" style="margin-top:auto"><div class="av">${ini(st.miCliente||st.perfil)}</div><div><div class="nm">${esc(st.miCliente?.nombre||'')}</div><div class="rl">Cliente</div></div><button title="Salir" onclick="salir()">${I.out.replace('<svg','<svg width="17" height="17"')}</button></div>`;
   $('#side').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>irC(b.dataset.v));
 }
@@ -1766,21 +1880,23 @@ async function irCVista(v){
   if(v==='c_inicio'){
     const porRevisar=V.filter(x=>x.estado==='en_revision'), porGrabar=(G||[]).filter(g=>g.estado==='por_grabar').length;
     pagina(`
-      <div class="hero"><h2>${saludo()}${st.miCliente?', '+esc(st.miCliente.nombre):''} 👋</h2><p>Aquí tienes tus videos editados y cómo va tu mes con Replay.</p>
-        <div class="chips"><span class="chip"><span class="d"></span>${h}/${P.length} tareas del mes hechas</span><span class="chip">${porRevisar.length} video(s) esperando tu revisión</span></div></div>
+      <div class="hero"><h2>${saludo()}${st.miCliente?', '+esc(st.miCliente.nombre):''} 👋</h2><p>Aquí tienes tu contenido y cómo va tu mes con Replay.</p>
+        <div class="chips"><span class="chip"><span class="d"></span>${h}/${P.length} tareas del mes hechas</span><span class="chip">${porRevisar.length} para revisar</span></div></div>
       ${porGrabar?`<div class="card click" data-go="c_guiones" style="margin-bottom:18px;border-color:var(--a)"><b>Tienes ${porGrabar} ${porGrabar===1?'guion':'guiones'} por grabar</b><div class="small" style="margin-top:4px">Ábrelo, graba y sube el video desde aquí.</div></div>`:''}
       <div class="grid g4" style="margin-bottom:18px">
-        <div class="card kpi click" data-go="c_videos"><div class="ic">${I.video}</div><div class="v">${porRevisar.length}</div><div class="l">Videos para revisar</div></div>
+        <div class="card kpi click" data-go="c_videos"><div class="ic">${I.video}</div><div class="v">${porRevisar.length}</div><div class="l">Para revisar</div></div>
         <div class="card kpi warn click" data-go="c_videos"><div class="ic">${I.edit}</div><div class="v">${V.filter(x=>x.estado==='cambios').length}</div><div class="l">En corrección</div></div>
         <div class="card kpi ok click" data-go="c_videos"><div class="ic">${I.check}</div><div class="v">${V.filter(x=>x.estado==='aprobado').length}</div><div class="l">Aprobados</div></div>
         <div class="card kpi click" data-go="c_progreso"><div class="ic">${I.list}</div><div class="v">${pct(h,P.length)}%</div><div class="l">Del mes completado</div><div class="bar"><i style="width:${pct(h,P.length)}%"></i></div></div>
       </div>
-      <div class="blkhead"><h3 class="blk">${I.video} Últimos videos</h3><a href="#" class="small" data-go="c_videos">Ver todos →</a></div>
+      <div class="blkhead"><h3 class="blk">${I.video} Último contenido</h3><a href="#" class="small" data-go="c_videos">Ver todos →</a></div>
       <div class="grid g3">${listaVideos(V.slice(0,3))}</div>`);
   } else if(v==='c_videos'){
     const enEd=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id);
-    pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Mis videos</h2><div class="sub">Abre un video, pausa donde quieras un cambio y escríbelo. O apruébalo si está perfecto.</div></div></div>
-      <div class="grid g3">${enEd.map(g=>tarjetaGuion(g)).join('')}${enEd.length&&!V.length?'':listaVideos(V)}</div>`);
+    pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Mi contenido</h2><div class="sub">Abre cada uno y escribe los cambios que quieras. O apruébalo si está perfecto.</div></div></div>
+      <div style="margin-bottom:18px">${filtroCat([...enEd,...V])}</div>
+      <div class="grid g3">${enEd.filter(enCat).map(g=>tarjetaGuion(g)).join('')}${enEd.some(enCat)&&!V.some(enCat)?'':listaVideos(V.filter(enCat))}</div>`);
+    enlazarCat(()=>irC('c_videos'));
     $('#main').querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>verGuion(enEd.find(g=>g.id===el.dataset.g)));
   } else {
     pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Progreso del mes</h2><div class="sub">${h} de ${P.length} tareas hechas</div></div>${selectorMes()}</div>
@@ -1796,6 +1912,7 @@ function demoClient(modo){
   const m = mesISO(new Date(hoy.getFullYear(),hoy.getMonth(),1)), pm = mesISO(new Date(hoy.getFullYear(),hoy.getMonth()-1,1)), s=semHoy;
   const id=()=>Math.random().toString(36).slice(2);
   const dia = n => { const d=Math.max(1, Math.min(hoy.getDate(), n*3)); return `${m.slice(0,8)}${String(d).padStart(2,'0')}`; };
+  const lam=(ruta,l,a,b,alto=1350)=>{ DEMO_URLS[ruta]='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 ${alto}"><rect width="1080" height="${alto}" fill="${l%2?'#050505':'#fff'}"/><g font-family="Arial Black,Arial" font-weight="900" font-size="84"><text x="90" y="${alto/2-40}" fill="${l%2?'#fff':'#050505'}">${a}</text><text x="90" y="${alto/2+80}" fill="#0052FF">${b}</text></g></svg>`); return ruta; };
   const DB = {
     perfiles:[{id:'u1',usuario:'bryan',nombre:'Bryan',rol:'socio',created_at:'1'},{id:'u2',usuario:'marcos',nombre:'Marcos',rol:'socio',created_at:'2'},{id:'u3',usuario:'leo',nombre:'Leo',rol:'trabajador',created_at:'3'},{id:'k1',usuario:'clinica.sol',nombre:'Clínica Sol',rol:'cliente',cliente_id:'c1',created_at:'4'}],
     clientes:[{id:'c1',nombre:'Clínica Dental Sol',descripcion:'12 reels/mes + anuncios',activo:true,created_at:'1',plantilla_leads:'llamada',campos_leads:['Tratamiento']},{id:'c2',nombre:'Laura Coach',descripcion:'Marca personal · lanzamiento',activo:true,created_at:'2',plantilla_leads:'llamada',campos_leads:[]},{id:'c3',nombre:'Gym Box 21',descripcion:'Contenido + captación',activo:true,created_at:'3',plantilla_leads:'chat',campos_leads:[]}],
@@ -1815,10 +1932,10 @@ function demoClient(modo){
       ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Reel de lanzamiento','reel','TikTok','en_proceso','u2'],['c2',Math.min(5,s+1),'Email de bienvenida','estrategia',null,'libre',null],
       ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'4 reels de entrenamientos','reel','Instagram','libre',null],
       [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,s,'Secuencia “detrás de cámaras”','secuencia','Instagram','libre',null],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],[null,Math.min(5,s+1),'Historia encuesta','historia','Instagram','libre',null],
-    ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
-    videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',created_at:new Date().toISOString()}],
-    comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
-    guiones:[{id:'g1',cliente_id:'c1',titulo:'Reel 3 · Miedo al dentista',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',red:'Instagram',palabra:'CALMA',publicar_en:new Date(Date.now()+6*864e5).toISOString(),estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'Reel 4 · Cepillado',texto:'Tres errores al cepillarte.',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'Reel 5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
+    ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i),...(t==='Secuencia de historias promo'?{descripcion:'HISTORIA 1\nFoto del consultorio. Texto: ¿Hace cuánto que no te revisas?\n\nHISTORIA 2\nEncuesta: Menos de un año / Más de un año\n\nHISTORIA 3\nTexto: Escríbeme REVISIÓN y te cuento cómo es la primera visita.'}:{})})),
+    videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v4',cliente_id:'c1',tipo:'carrusel',titulo:'Carrusel 1 · Mitos del blanqueamiento',archivos:[lam('demo/c1.png',1,'3 mitos del','blanqueamiento'),lam('demo/c2.png',2,'Mito 1','Daña el diente'),lam('demo/c3.png',3,'Mito 2','Dura para siempre'),lam('demo/c4.png',4,'Reserva','tu consulta')],storage_path:'demo/c1.png',estado:'cambios',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',created_at:new Date().toISOString()}],
+    comentarios:[{id:'k3',video_id:'v4',segundo:0,pieza:3,texto:'El título queda muy cerca del borde',autor:'k1',resuelto:false,created_at:'3'},{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
+    guiones:[{id:'g1',cliente_id:'c1',titulo:'Reel 3 · Miedo al dentista',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',red:'Instagram',palabra:'CALMA',publicar_en:new Date(Date.now()+6*864e5).toISOString(),estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'Reel 4 · Cepillado',texto:'Tres errores al cepillarte.',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g4',cliente_id:'c1',tipo:'carrusel',titulo:'Carrusel 2 · Cómo cuidar tu ortodoncia',gancho:'Tu ortodoncia puede durar menos si haces esto',texto:'SLIDE 1\nPortada con el gancho\n\nSLIDE 2\nQué evitar\n\nSLIDE 3\nCómo limpiarla',como_grabar:'Fondo negro, título grande, una idea por slide.',red:'Instagram',estado:'grabado',created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'Reel 5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
     invitaciones:[{email:'cliente@demo',rol:'cliente',cliente_id:'c1'}],
     conexiones:[{cliente_id:'c1',clave_web:'web_demo1234567890',clave_privada:'priv_demo1234567890',activa:true}],
     agencia_metricas:[{mes:m,facturacion:4200,clientes_activos:3,seguidores:1850,leads:14,notas:''},{mes:pm,facturacion:2600,clientes_activos:2,seguidores:1200,leads:9,notas:''}],
@@ -1867,7 +1984,7 @@ function demoClient(modo){
       return {data:null,error:null};
     },
     functions:{ invoke:async()=>({data:{setup:false},error:null}) },
-    storage:{ from:()=>({ createSignedUrl:async()=>({data:{signedUrl:''},error:null}), remove:async()=>({}) }) },
+    storage:{ from:()=>({ createSignedUrls:async L=>({data:L.map(p=>({signedUrl:DEMO_URLS[p]||''})),error:null}), createSignedUrl:async()=>({data:{signedUrl:''},error:null}), remove:async()=>({}) }) },
   };
 }
 
