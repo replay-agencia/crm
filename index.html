@@ -1077,9 +1077,9 @@ function soltar(zona, fn){
     if(L.length>1) return toast('Suelta un solo video a la vez'); if(!L[0] || !esVideo(L[0])) return toast('Eso no es un video'); fn(L[0]); });
 }
 async function tabVideos(c){
-  const [{ data:vids, error }, G] = await Promise.all([sb.from('videos').select('*, comentarios(id,resuelto)').eq('cliente_id', c.id).order('created_at',{ascending:false}), leerGuiones(c.id)]);
+  const [{ data:vids, error }, G] = await Promise.all([sb.from('videos').select('*, comentarios(id,resuelto,segundo,texto)').eq('cliente_id', c.id).order('created_at',{ascending:false}), leerGuiones(c.id)]);
   if(error) throw error;
-  const crudos=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id);
+  const crudos=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id), corregir=vids.filter(v=>v.estado==='cambios'), resto=vids.filter(v=>v.estado!=='cambios');
   $('#cBody').innerHTML = `
     <div class="head" style="margin-bottom:16px;align-items:center">
       <div class="small">El cliente ve estos videos y deja los cambios en el segundo exacto.</div>
@@ -1092,7 +1092,16 @@ async function tabVideos(c){
       <div style="font-weight:700;font-size:17px">${esc(g.titulo)}</div>${g.publicar_en?`<div class="small" style="margin-top:4px">${esc(saleTxt(g))}</div>`:''}
       <label class="zona alta" data-zona="${g.id}">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" data-editado="${g.id}" accept="video/*" class="hide"></label>
       <div class="row"><button class="btn ghost sm" data-crudo="${g.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button><button class="btn ghost sm" data-guion="${g.id}">Ver guion</button></div></div>`).join('')}</div>`:''}
-    <div class="grid g3">${listaVideos(vids)}</div>`;
+    ${corregir.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Con cambios</h3><div class="grid g2" style="margin-bottom:22px">${corregir.map(v=>{ const P=(v.comentarios||[]).filter(x=>!x.resuelto).sort((a,b)=>a.segundo-b.segundo); return `<div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="vstate cambios">Con cambios</span><span class="small">${P.length} pendiente(s)</span></div>
+      <div style="font-weight:700;font-size:17px">${esc(v.titulo)}</div>${saleTxt(v)?`<div class="small" style="margin-top:4px">${esc(saleTxt(v))}</div>`:''}
+      ${P.slice(0,4).map(x=>`<div class="small" style="margin-top:8px"><b style="color:#fff">${tc(x.segundo)}</b> ${esc(x.texto)}</div>`).join('')}${P.length>4?`<div class="small" style="margin-top:8px">y ${P.length-4} más</div>`:''}
+      <label class="zona alta" data-corr="${v.id}">${I.upload}<span><b>Arrastra aquí la versión corregida</b><br>o haz clic para buscarla</span><input type="file" accept="video/*" class="hide"></label>
+      <button class="btn ghost sm" data-ver="${v.id}">Ver video y cambios</button></div>`; }).join('')}</div>`:''}
+    ${resto.length||!(corregir.length||crudos.length)?`<div class="grid g3">${listaVideos(resto)}</div>`:''}`;
+  const vd=id=>vids.find(v=>v.id===id);
+  $('#cBody').querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>abrirRevision(vd(b.dataset.ver)));
+  $('#cBody').querySelectorAll('[data-corr]').forEach(z=>{ const sub=f=>subirCorregido(vd(z.dataset.corr), f, z, ()=>ir('clientes')); z.querySelector('input').onchange=e=>sub(e.target.files[0]); soltar(z, sub); });
   const gd=id=>crudos.find(g=>g.id===id);
   $('#cBody').querySelectorAll('[data-crudo]').forEach(b=>b.onclick=()=>abrirCrudo(gd(b.dataset.crudo)));
   $('#cBody').querySelectorAll('[data-guion]').forEach(b=>b.onclick=()=>editarGuion(c,gd(b.dataset.guion)));
@@ -1131,6 +1140,23 @@ async function subirVideo(c, file, g){
     toast(repetida?'Video subido sin palabra: otro video ya la usa':'Video subido: el cliente ya puede revisarlo'); ir('clientes');
   }catch(e){ $('#vUp').innerHTML=''; err(e.status===413||String(e.message).includes('size') ? 'El video pesa demasiado para el plan gratis (máx. 50 MB).' : e); }
 }
+// Versión corregida: reemplaza el archivo del mismo video, da por corregidos los cambios pendientes y vuelve a "Para revisar"
+async function subirCorregido(v, file, zona, listo){
+  if(!file) return; if(!esVideo(file)) return toast('Eso no es un video');
+  const path=`${v.cliente_id}/${Date.now()}-${file.name.normalize('NFD').replace(/[^\w.-]+/g,'_')}`, antes=v.storage_path, caja=document.createElement('div');
+  caja.style.margin='14px 0'; caja.innerHTML=`<div class="small">Subiendo ${esc(file.name)} (${(file.size/1048576).toFixed(1)} MB)…</div><div class="progress"><i></i></div>`; zona.replaceWith(caja);
+  const aviso=ev=>{ ev.preventDefault(); ev.returnValue=''; }; addEventListener('beforeunload',aviso);
+  try{
+    await subirConProgreso(path, file, p=>{ caja.querySelector('i').style.width=p+'%'; });
+    const r=await sb.from('videos').update({ storage_path:path, estado:'en_revision' }).eq('id',v.id);
+    if(r.error){ await sb.storage.from('videos').remove([path]); throw r.error; }
+    v.storage_path=path; v.estado='en_revision';
+    const r2=await sb.from('comentarios').update({ resuelto:true }).eq('video_id',v.id); if(r2.error) console.error(r2.error);
+    if(antes && antes!==path) await sb.storage.from('videos').remove([antes]);
+    toast('Versión corregida subida: el cliente ya puede revisarla'); if(caja.isConnected) listo();
+  }catch(e){ if(caja.isConnected) caja.replaceWith(zona); err(e.status===413||String(e.message).includes('size') ? 'El video pesa demasiado para el plan gratis (máx. 50 MB).' : e); }
+  finally{ removeEventListener('beforeunload',aviso); }
+}
 async function subirConProgreso(path, file, onP){
   if(DEMO) return onP(100);
   const { data:{ session } } = await sb.auth.getSession();
@@ -1166,6 +1192,7 @@ async function abrirRevision(v){
     <div class="review">
       <div class="player"><video id="rV" ${url.signedUrl?`src="${url.signedUrl}"`:''} controls playsinline preload="metadata"></video><div class="marks" id="rMarks"></div></div>
       <div class="card">
+        ${equipo?`<div id="rCorr" class="${v.estado==='cambios'?'':'hide'}"><label class="zona alta" id="rZona" style="margin-top:0">${I.upload}<span><b>Arrastra aquí la versión corregida</b><br>o haz clic para buscarla</span><input type="file" accept="video/*" class="hide"></label></div>`:''}
         <div style="font-weight:700;margin-bottom:10px">Añadir cambio en <span class="now-badge" id="rNow">0:00</span></div>
         <textarea id="rTxt" rows="3" placeholder="Ej: aquí el subtítulo tapa la cara, súbelo un poco"></textarea>
         <button class="btn" id="rAdd" style="width:100%;margin-top:10px;justify-content:center">Guardar cambio</button>
@@ -1197,6 +1224,7 @@ async function abrirRevision(v){
     pintar(); toast('Cambio guardado en '+tc(vid.currentTime));
   };
   if(equipo){
+    const zc=$('#rZona'), subC=f=>{ vid.pause(); subirCorregido(v, f, zc, ()=>abrirRevision(v)); }; zc.querySelector('input').onchange=e=>subC(e.target.files[0]); soltar(zc, subC);
     $('#rRen').onclick=async()=>{ const t=prompt('Nuevo nombre del video:', v.titulo); if(!t?.trim()) return;
       const r=await sb.from('videos').update({titulo:t.trim()}).eq('id',v.id); if(r.error) return err(r.error); v.titulo=t.trim(); $('#main h2.title').textContent=v.titulo; toast('Nombre cambiado'); };
     // Palabra que comenta la gente en este video: así un lead que entra solo se une a su video
@@ -1206,7 +1234,7 @@ async function abrirRevision(v){
       const r=await sb.from('videos').update({palabra:p}).eq('id',v.id);
       if(r.error) return r.error.code==='23505' ? toast('Otro video de este cliente ya usa esa palabra') : ['PGRST204','42703'].includes(r.error.code) ? toast('Falta activar los leads automáticos') : err(r.error);
       v.palabra=p; $('#rPal').textContent=p?'Palabra: '+p:'Poner palabra'; toast(p?'Palabra guardada':'Palabra quitada'); };
-    $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; $('#rPub').classList.toggle('hide',v.estado!=='aprobado'); toast('Estado actualizado'); };
+    $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; $('#rPub').classList.toggle('hide',v.estado!=='aprobado'); $('#rCorr').classList.toggle('hide',v.estado!=='cambios'); toast('Estado actualizado'); };
     const fechas=async(d,aviso)=>{ const r=await sb.from('videos').update(d).eq('id',v.id); if(r.error){ faltaBase(r.error)?toast('Falta activar los guiones en la base de datos'):err(r.error); return false; }
       Object.assign(v,d); $('#rFec').textContent=v.publicar_en?'Sale '+fechaHora(v.publicar_en):'Poner fecha'; $('#rPub').textContent=v.publicado_en?'Quitar publicado':'Marcar publicado'; toast(aviso); return true; };
     $('#rPub').onclick=()=>fechas({ publicado_en:v.publicado_en?null:new Date().toISOString() }, v.publicado_en?'Ya no figura como publicado':'Marcado como publicado');
