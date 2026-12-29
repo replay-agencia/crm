@@ -94,9 +94,9 @@ h3.blk svg{width:16px;height:16px;color:var(--a2)}
 .zona{display:flex;align-items:center;gap:14px;margin:10px 0 16px;padding:20px;border:1.5px dashed var(--line2);color:var(--muted);font-weight:300;font-size:13px;cursor:pointer}
 .zona svg{width:22px;height:22px;flex:none;color:#fff}.zona b{color:#fff;font-weight:700}
 .zona:hover{border-color:#fff}
-.zona.encima,.fila-ed.encima{border-color:var(--a);background:var(--a);color:#fff}
-.fila-ed.encima{outline:10px solid var(--a)}
-.fila-ed.encima .tt span{color:#fff}
+.zona.encima{border-color:var(--a);background:var(--a);color:#fff}
+.zona.alta{flex-direction:column;justify-content:center;text-align:center;min-height:150px;margin:14px 0}
+.zona input,.zona span{pointer-events:none}
 .btn.danger{background:transparent;box-shadow:inset 0 0 0 1.5px #FF5A5A;color:#FF7A7A}
 .btn.danger:hover{background:#FF5A5A;color:#fff}
 input,select,textarea{background:var(--n);border:1.5px solid var(--line2);border-radius:0;padding:10px 12px;width:100%;outline:none;transition:border-color .15s;font-weight:700;color:#fff}
@@ -1083,12 +1083,15 @@ async function tabVideos(c){
   $('#cBody').innerHTML = `
     <div class="head" style="margin-bottom:16px;align-items:center">
       <div class="small">El cliente ve estos videos y deja los cambios en el segundo exacto.</div>
+      ${crudos.length?`<label class="btn ghost sm" id="vZona" style="margin:0;color:#fff;font-size:12px">${I.plus} Video sin guion<input type="file" id="vFile" accept="video/*" class="hide"></label>`:''}
     </div>
-    <label class="zona" id="vZona">${I.upload}<span><b>Arrastra aquí un video editado</b> o haz clic para buscarlo</span><input type="file" id="vFile" accept="video/*" class="hide"></label>
+    ${crudos.length?'':`<label class="zona" id="vZona">${I.upload}<span><b>Arrastra aquí un video editado</b> o haz clic para buscarlo</span><input type="file" id="vFile" accept="video/*" class="hide"></label>`}
     <div id="vUp"></div>
-    ${crudos.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Por editar</h3><div class="card" style="margin-bottom:22px"><div class="list">${crudos.map(g=>`<div class="li fila-ed" data-zona="${g.id}" style="flex-wrap:wrap">${cartelGuion(g)}<div class="tt" style="min-width:180px"><b>${esc(g.titulo)}</b><span>Llegó ${fechaHora(g.crudo_en)}${g.publicar_en?' · sale '+fechaHora(g.publicar_en):''}</span><br><span>Arrastra el editado hasta aquí</span></div>
-      <button class="btn ghost sm" data-crudo="${g.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button><button class="btn ghost sm" data-guion="${g.id}">Ver guion</button>
-      <label class="btn sm" style="margin:0;color:#fff;font-size:12px">Subir editado<input type="file" data-editado="${g.id}" accept="video/*" class="hide"></label></div>`).join('')}</div></div>`:''}
+    ${crudos.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Por editar</h3><div class="grid g2" style="margin-bottom:22px">${crudos.map(g=>`<div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">${cartelGuion(g)}<span class="small">Llegó ${fechaHora(g.crudo_en)}</span></div>
+      <div style="font-weight:700;font-size:17px">${esc(g.titulo)}</div>${g.publicar_en?`<div class="small" style="margin-top:4px">${esc(saleTxt(g))}</div>`:''}
+      <label class="zona alta" data-zona="${g.id}">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" data-editado="${g.id}" accept="video/*" class="hide"></label>
+      <div class="row"><button class="btn ghost sm" data-crudo="${g.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button><button class="btn ghost sm" data-guion="${g.id}">Ver guion</button></div></div>`).join('')}</div>`:''}
     <div class="grid g3">${listaVideos(vids)}</div>`;
   const gd=id=>crudos.find(g=>g.id===id);
   $('#cBody').querySelectorAll('[data-crudo]').forEach(b=>b.onclick=()=>abrirCrudo(gd(b.dataset.crudo)));
@@ -1280,12 +1283,19 @@ function editarGuion(c,g,v){
     toast(aviso); vuelta(); };
   const cajaE=$('#gSubE'), pintarE=()=>{
     if(nuevo){ cajaE.innerHTML='<label>Video crudo</label><p class="small">Guarda el guion y después podrás subir aquí el video grabado.</p>'; return; }
+    if(g.crudo_en){
+      cajaE.innerHTML=`<label>Video editado</label><div id="vUp"></div><label class="zona alta" id="gZonaV">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" id="gFileV" accept="video/*" class="hide"></label><p class="small">El crudo llegó ${fechaHora(g.crudo_en)}.</p><button class="btn ghost sm" id="gOtro">Cambiar el crudo</button>`;
+      const subirV=f=>{ if(!f) return; if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); st.tabCliente='videos'; subirVideo(c, f, g); };
+      $('#gFileV').onchange=e=>subirV(e.target.files[0]); soltar($('#gZonaV'), subirV); $('#gOtro').onclick=()=>pintarCrudo(); return;
+    }
+    pintarCrudo();
+  }, pintarCrudo=()=>{
     cajaE.innerHTML=`<label>Video crudo</label><p class="small">${g.crudo_en?'Llegó '+fechaHora(g.crudo_en)+'. Está por editar.':'Lo sube el cliente desde su panel, o lo subes tú aquí.'}</p>
       <label class="zona" id="gZonaE">${I.upload}<span><b>${g.crudo_en?'Cambiar video':'Subir video'}</b> Arrástralo aquí o haz clic para buscarlo</span><input type="file" id="gFileE" accept="video/*,.mp4,.mov" class="hide"></label><div class="row"><button class="btn ghost" id="gLinkE">Pegar link</button></div>`;
     const listo=async d=>{ const r=await sb.from('guiones').update({ estado:'grabado', crudo_path:null, crudo_link:null, ...d, crudo_en:new Date().toISOString() }).eq('id',g.id); if(r.error) throw r.error;
       toast('Video recibido: ya está por editar'); if(cajaE.isConnected){ sucio=false; st.tabCliente='videos'; ir('clientes'); } };
     $('#gFileE').onclick=e=>{ if(sucio){ e.preventDefault(); toast('Guarda los cambios del guion antes de subir el video'); } };
-    const subirE=f=>{ if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); subirCrudo(g, f, cajaE, { listo:p=>listo({ crudo_path:p }), fallo:()=>{ if(cajaE.isConnected) pintarE(); }, grande:x=>toast(x+' Usa un link.') }); };
+    const subirE=f=>{ if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); subirCrudo(g, f, cajaE, { listo:p=>listo({ crudo_path:p }), fallo:()=>{ if(cajaE.isConnected) pintarCrudo(); }, grande:x=>toast(x+' Usa un link.') }); };
     $('#gFileE').onchange=e=>subirE(e.target.files[0]); soltar($('#gZonaE'), subirE);
     $('#gLinkE').onclick=async()=>{ if(sucio) return toast('Guarda los cambios del guion antes de enviar el link'); const l=prompt('Link del video (Drive, Dropbox o WeTransfer):','')?.trim(); if(!l) return;
       if(!/^https:\/\/[^\s"<>]+$/i.test(l)) return toast('Pega un link que empiece con https://'); try{ await listo({ crudo_link:l }); }catch(x){ err(x); } };
