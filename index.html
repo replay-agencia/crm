@@ -449,7 +449,7 @@ const PUBLICADOS = {reel:'Reels publicados',historia:'Historias publicadas',secu
 const TIPOS = {reel:'Reel',historia:'Historia',secuencia:'Secuencia de historias',publicacion:'Publicación',carrusel:'Carrusel',anuncio:'Anuncio',estrategia:'Estrategia',otra:'Otra'};
 const REDES = ['Instagram','TikTok','YouTube','LinkedIn','Facebook','X','Web','Otra'];
 const ESTADOS = {libre:'Libre',en_proceso:'En proceso',hecho:'Hecho'};
-const VESTADOS = {en_revision:'En revisión',cambios:'Con cambios',aprobado:'Aprobado'};
+const VESTADOS = {en_revision:'Para revisar',cambios:'Con cambios',aprobado:'Aprobado'};
 const NIVELES = [{n:1,nombre:'Arranque',min:0},{n:2,nombre:'Tracción',min:3000},{n:3,nombre:'Crecimiento',min:10000},{n:4,nombre:'Escala',min:30000},{n:5,nombre:'Élite',min:100000}];
 const hoy = new Date();
 const st = { mes:new Date(hoy.getFullYear(), hoy.getMonth(), 1), vista:'inicio', cliente:null, tabCliente:'tareas', user:null, perfil:null, equipo:[], clientes:[], calModo:'mes' };
@@ -858,7 +858,7 @@ async function vInicio(){
       ${st.esSocio?`<div class="card kpi ok click" data-go="nivel"><div class="ic">${I.chart}</div><div class="v">${eur(fact)}</div><div class="l">Facturación de ${MESES[hoy.getMonth()]}</div></div>`
         :`<div class="card kpi ok click" data-go="calendario"><div class="ic">${I.check}</div><div class="v">${T.filter(t=>t.asignado===st.user.id&&t.estado==='hecho').length}</div><div class="l">Tareas que has terminado este mes</div></div>`}
     </div>
-    ${porEditar.length||salen.length?`<div class="grid g2" style="margin-bottom:18px"><div class="card"><div class="blkhead"><h3 class="blk">${I.edit} Grabados, listos para editar</h3></div><div class="list">${porEditar.map(g=>filaV(g,'llegó '+fechaHora(g.crudo_en))).join('')||'<div class="small" style="padding:10px 0">Nada por editar</div>'}</div></div>
+    ${porEditar.length||salen.length?`<div class="grid g2" style="margin-bottom:18px"><div class="card"><div class="blkhead"><h3 class="blk">${I.edit} Por editar</h3></div><div class="list">${porEditar.map(g=>filaV(g,'llegó '+fechaHora(g.crudo_en))).join('')||'<div class="small" style="padding:10px 0">Nada por editar</div>'}</div></div>
       <div class="card"><div class="blkhead"><h3 class="blk">${I.cal} Aprobados, para publicar</h3></div><div class="list">${salen.map(v=>filaV(v,fechaHora(v.publicar_en),new Date(v.publicar_en)<new Date())).join('')||'<div class="small" style="padding:10px 0">Nada programado</div>'}</div></div></div>`:''}
     <div class="grid g2" style="margin-bottom:18px">
       <div class="card">
@@ -1067,7 +1067,7 @@ async function tabVideos(c){
       <label class="btn" style="margin:0;color:#fff;font-size:14px">${I.upload} Subir video editado<input type="file" id="vFile" accept="video/*" class="hide"></label>
     </div>
     <div id="vUp"></div>
-    ${crudos.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Grabados, listos para editar</h3><div class="card" style="margin-bottom:22px"><div class="list">${crudos.map(g=>`<div class="li" style="flex-wrap:wrap"><div class="tt" style="min-width:180px"><b>${esc(g.titulo)}</b><span>Llegó ${fechaHora(g.crudo_en)}${g.publicar_en?' · sale '+fechaHora(g.publicar_en):''}</span></div>
+    ${crudos.length?`<h3 class="blk" style="margin-bottom:10px">${I.edit} Por editar</h3><div class="card" style="margin-bottom:22px"><div class="list">${crudos.map(g=>`<div class="li" style="flex-wrap:wrap">${cartelGuion(g)}<div class="tt" style="min-width:180px"><b>${esc(g.titulo)}</b><span>Llegó ${fechaHora(g.crudo_en)}${g.publicar_en?' · sale '+fechaHora(g.publicar_en):''}</span></div>
       <button class="btn ghost sm" data-crudo="${g.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button><button class="btn ghost sm" data-guion="${g.id}">Ver guion</button>
       <label class="btn sm" style="margin:0;color:#fff;font-size:12px">Subir editado<input type="file" data-editado="${g.id}" accept="video/*" class="hide"></label></div>`).join('')}</div></div>`:''}
     <div class="grid g3">${listaVideos(vids)}</div>`;
@@ -1199,14 +1199,14 @@ async function abrirRevision(v){
    Borrador (solo equipo) -> Por grabar (lo ve el cliente) -> el cliente sube el crudo -> aparece en "Videos y revisiones" para editar.
    Base: servidor/guiones.sql */
 const CRUDO_MAX_MB = 50; // tope del plan gratis de Supabase. Al pasar a un plan pago, subirlo aquí y en Supabase (Storage > Settings)
-const GESTADOS = {borrador:'Borrador',por_grabar:'Por grabar',grabado:'Grabado'};
+const GESTADOS = {borrador:'Borrador',por_grabar:'Por grabar',grabado:'Por editar'};
 const fechaHora = d => new Date(d).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const paraCampo = d => { if(!d) return ''; const x=new Date(d); return new Date(x-x.getTimezoneOffset()*60000).toISOString().slice(0,16); };
 const deCampo = v => v ? new Date(v).toISOString() : null;
 const limpiaPalabra = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')||null;
 const faltaBase = e => ['42P01','42703','PGRST204','PGRST205'].includes(e?.code);
 const saleTxt = v => v.publicado_en ? 'Publicado '+fechaHora(v.publicado_en) : v.publicar_en ? 'Sale '+fechaHora(v.publicar_en) : '';
-const cartelGuion = (g,v) => v ? `<span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${GESTADOS[g.estado]}</span>`;
+const cartelGuion = (g,v) => v ? `<span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${!st.esEquipo&&g.estado==='grabado'?'En edición':GESTADOS[g.estado]}</span>`;
 
 async function leerGuiones(cliente_id){
   let q=sb.from('guiones').select('*').order('created_at',{ascending:false}); if(cliente_id) q=q.eq('cliente_id',cliente_id);
@@ -1244,7 +1244,7 @@ function editarGuion(c,g,v){
         <label>Cuándo se publica</label><input id="gF" type="datetime-local" value="${paraCampo((v||g).publicar_en)}">
         <div class="row" style="margin-top:18px"><button class="btn ${nuevo||g.estado==='borrador'?'ghost':''}" id="gOk">${nuevo||g.estado==='borrador'?'Guardar borrador':'Guardar cambios'}</button>
           ${nuevo||g.estado==='borrador'?`<button class="btn" id="gEnv">Enviar al cliente</button>`:!v&&g.estado==='grabado'?`<button class="btn ghost" id="gRe">Pedir otra grabación</button>`:''}</div>
-        ${nuevo?'':`<div class="row" style="margin-top:22px">${g.crudo_path&&v?.estado==='aprobado'?'<button class="btn danger sm" id="gLib">Borrar crudo y liberar espacio</button>':''}<button class="btn danger sm" id="gDel">Borrar guion</button></div>`}</div>
+        ${nuevo?'':`<div class="row" style="margin-top:22px">${g.crudo_path&&v?.estado==='aprobado'?'<button class="btn danger sm" id="gLib">Borrar crudo y liberar espacio</button>':''}<button class="btn danger sm" id="gDel">Borrar guion</button></div>`}${v?'':'<div id="gSubE" style="margin-top:24px;border-top:1px solid var(--line);padding-top:8px"></div>'}</div>
     </div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   $('#main .page').addEventListener('input',()=>{ sucio=true; });
@@ -1257,6 +1257,18 @@ function editarGuion(c,g,v){
     const r = nuevo ? await sb.from('guiones').insert({ ...f, cliente_id:c.id }) : await sb.from('guiones').update(f).eq('id',g.id); if(r.error) return err(r.error);
     if(v){ const r2=await sb.from('videos').update({ publicar_en:f.publicar_en }).eq('id',v.id); if(r2.error) return err(r2.error); }
     toast(aviso); vuelta(); };
+  const cajaE=$('#gSubE'), pintarE=()=>{
+    if(nuevo){ cajaE.innerHTML='<label>Video crudo</label><p class="small">Guarda el guion y después podrás subir aquí el video grabado.</p>'; return; }
+    cajaE.innerHTML=`<label>Video crudo</label><p class="small">${g.crudo_en?'Llegó '+fechaHora(g.crudo_en)+'. Está por editar.':'Lo sube el cliente desde su panel, o lo subes tú aquí.'}</p>
+      <div class="row"><label class="btn ${g.crudo_en?'ghost':''}" style="margin:0;color:#fff;font-size:14px">${I.upload} ${g.crudo_en?'Cambiar video':'Subir video'}<input type="file" id="gFileE" accept="video/*,.mp4,.mov" class="hide"></label><button class="btn ghost" id="gLinkE">Pegar link</button></div>`;
+    const listo=async d=>{ const r=await sb.from('guiones').update({ estado:'grabado', crudo_path:null, crudo_link:null, ...d, crudo_en:new Date().toISOString() }).eq('id',g.id); if(r.error) throw r.error;
+      toast('Video recibido: ya está por editar'); if(cajaE.isConnected){ sucio=false; st.tabCliente='videos'; ir('clientes'); } };
+    $('#gFileE').onclick=e=>{ if(sucio){ e.preventDefault(); toast('Guarda los cambios del guion antes de subir el video'); } };
+    $('#gFileE').onchange=e=>{ e.stopPropagation(); subirCrudo(g, e.target.files[0], cajaE, { listo:p=>listo({ crudo_path:p }), fallo:()=>{ if(cajaE.isConnected) pintarE(); }, grande:x=>toast(x+' Usa un link.') }); };
+    $('#gLinkE').onclick=async()=>{ if(sucio) return toast('Guarda los cambios del guion antes de enviar el link'); const l=prompt('Link del video (Drive, Dropbox o WeTransfer):','')?.trim(); if(!l) return;
+      if(!/^https:\/\/[^\s"<>]+$/i.test(l)) return toast('Pega un link que empiece con https://'); try{ await listo({ crudo_link:l }); }catch(x){ err(x); } };
+  };
+  if(cajaE){ cajaE.addEventListener('input',e=>e.stopPropagation()); pintarE(); }
   $('#gOk').onclick=()=>guardar(null,'Guion guardado');
   $('#gEnv')?.addEventListener('click',()=>guardar('por_grabar','Listo: el cliente ya lo ve en su panel'));
   $('#gRe')?.addEventListener('click',()=>guardar('por_grabar','El cliente ya puede subir otra grabación'));
@@ -1302,6 +1314,20 @@ async function subirPorPartes(bucket, path, file, onP){
   onP(100);
 }
 
+// Sube el video crudo de un guion mostrando el avance en "caja". La usan el cliente y el equipo.
+async function subirCrudo(g, f, caja, { listo, fallo, grande }){
+  if(!f) return;
+  if(!(f.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(f.name))) return toast('Elige un archivo de video');
+  const mb=f.size/1048576; if(mb>CRUDO_MAX_MB) return grande(`El video pesa ${Math.ceil(mb)} MB y el máximo es ${CRUDO_MAX_MB} MB.`);
+  const path=g.cliente_id+'/'+g.id+'/'+Date.now()+'-'+f.name.normalize('NFD').replace(/[^\w.-]+/g,'_').slice(-80);
+  caja.innerHTML=`<label>Subiendo el video</label><p class="small">${mb.toFixed(1)} MB. No cierres esta pantalla. <b id="gPct" style="color:#fff">0%</b></p><div class="progress"><i id="gBar"></i></div>`;
+  const aviso=ev=>{ ev.preventDefault(); ev.returnValue=''; }; addEventListener('beforeunload',aviso);
+  let luz; try{ luz=await navigator.wakeLock?.request('screen'); }catch(_){}
+  try{ if(!DEMO) await subirPorPartes('crudos',path,f,p=>{ const b=$('#gBar'); if(b){ b.style.width=p+'%'; $('#gPct').textContent=p+'%'; } }); await listo(path); }
+  catch(x){ console.error(x); toast(x.status===413?'El video pesa demasiado. Envíalo con un link.':'No se pudo subir. Revisa tu conexión e inténtalo otra vez.'); fallo(); }
+  finally{ removeEventListener('beforeunload',aviso); luz?.release?.(); }
+}
+
 /* --- lo que ve el cliente --- */
 async function vGuionesCliente(){
   const [G,{ data:vids }]=await Promise.all([leerGuiones(), sb.from('videos').select('*')]), V=vids||[], vd=g=>V.find(v=>v.id===g.video_id);
@@ -1325,16 +1351,8 @@ function verGuion(g,v){
       <details id="gAlt" style="margin-top:16px"><summary class="small" style="cursor:pointer">¿El video pesa más? Envía un link</summary><label>Link de Drive, Dropbox o WeTransfer</label><input id="gLink" type="url" maxlength="500" placeholder="https://"><button class="btn ghost" id="gLinkOk" style="margin-top:10px">Enviar link</button></details><div id="gEstado" role="status"></div>`;
     const entregar=async d=>{ const r=await sb.rpc('entregar_crudo',{ p_guion:g.id, ...d }); if(r.error){ err(r.error); if(caja.isConnected) pintar(); return; } toast('¡Recibido! Ya podemos editarlo'); if(caja.isConnected) volver(); };
     $('#gLinkOk').onclick=()=>{ const l=$('#gLink').value.trim(); if(!/^https:\/\/[^\s"<>]+$/i.test(l)) return toast('Pega un link que empiece con https://'); entregar({ p_link:l }); };
-    $('#gFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
-      if(!(f.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(f.name))) return toast('Elige un archivo de video');
-      const mb=f.size/1048576; if(mb>CRUDO_MAX_MB){ $('#gEstado').innerHTML=`<p class="small" style="color:#fff">Tu video pesa ${Math.ceil(mb)} MB y el máximo es ${CRUDO_MAX_MB} MB. Súbelo a Drive y pega el link aquí arriba.</p>`; $('#gAlt').open=true; return; }
-      const path=g.cliente_id+'/'+g.id+'/'+Date.now()+'-'+f.name.normalize('NFD').replace(/[^\w.-]+/g,'_').slice(-80);
-      caja.innerHTML=`<label>Subiendo tu video</label><p class="small">${mb.toFixed(1)} MB. No cierres esta pantalla. <b id="gPct" style="color:#fff">0%</b></p><div class="progress"><i id="gBar"></i></div>`;
-      const aviso=ev=>{ ev.preventDefault(); ev.returnValue=''; }; addEventListener('beforeunload',aviso);
-      let luz; try{ luz=await navigator.wakeLock?.request('screen'); }catch(_){}
-      try{ if(!DEMO) await subirPorPartes('crudos',path,f,p=>{ const b=$('#gBar'); if(b){ b.style.width=p+'%'; $('#gPct').textContent=p+'%'; } }); await entregar({ p_path:path }); }
-      catch(x){ console.error(x); toast(x.status===413?'El video pesa demasiado. Envíalo con un link.':'No se pudo subir. Revisa tu conexión e inténtalo otra vez.'); if(caja.isConnected) pintar(); }
-      finally{ removeEventListener('beforeunload',aviso); luz?.release?.(); } };
+    $('#gFile').onchange=e=>subirCrudo(g, e.target.files[0], caja, { listo:p=>entregar({ p_path:p }), fallo:()=>{ if(caja.isConnected) pintar(); },
+      grande:x=>{ $('#gEstado').innerHTML=`<p class="small" style="color:#fff">${x} Súbelo a Drive y pega el link aquí arriba.</p>`; $('#gAlt').open=true; } });
   };
   pintar();
 }
@@ -1679,7 +1697,7 @@ async function irCVista(v){
   const [{ data:vids }, { data:prog }, G] = await Promise.all([
     sb.from('videos').select('*, comentarios(id,resuelto)').order('created_at',{ascending:false}),
     sb.rpc('progreso_cliente', { p_mes: mesISO(st.mes) }),
-    v==='c_inicio' ? leerGuiones() : null,
+    ['c_inicio','c_videos'].includes(v) ? leerGuiones() : null,
   ]);
   const V=vids||[], P=prog||[], h=P.filter(t=>t.estado==='hecho').length;
   const progreso = () => `<div class="weeks">${[1,2,3,4,5].map(s=>`<div class="week ${s===semanaActual()?'now':''}"><h4><b>Semana ${s}</b>${s===semanaActual()?'<span class="now-tag">Ahora</span>':`<span>días ${semanaRango(st.mes,s)}</span>`}</h4>
@@ -1699,8 +1717,10 @@ async function irCVista(v){
       <div class="blkhead"><h3 class="blk">${I.video} Últimos videos</h3><a href="#" class="small" data-go="c_videos">Ver todos →</a></div>
       <div class="grid g3">${listaVideos(V.slice(0,3))}</div>`);
   } else if(v==='c_videos'){
+    const enEd=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id);
     pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Mis videos</h2><div class="sub">Abre un video, pausa donde quieras un cambio y escríbelo. O apruébalo si está perfecto.</div></div></div>
-      <div class="grid g3">${listaVideos(V)}</div>`);
+      <div class="grid g3">${enEd.map(g=>tarjetaGuion(g)).join('')}${enEd.length&&!V.length?'':listaVideos(V)}</div>`);
+    $('#main').querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>verGuion(enEd.find(g=>g.id===el.dataset.g)));
   } else {
     pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Progreso del mes</h2><div class="sub">${h} de ${P.length} tareas hechas</div></div>${selectorMes()}</div>
       <div class="bar" style="max-width:460px;margin:-8px 0 18px"><i style="width:${pct(h,P.length)}%"></i></div>${progreso()}`);
