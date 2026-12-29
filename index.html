@@ -536,6 +536,7 @@ async function quitarCuenta(p, recargar){
 
 /* ================= copia de seguridad (solo socios) =================
    Baja todos los datos del CRM en un archivo. No incluye las claves (nadie puede leerlas) ni los videos. */
+// 'conexiones' queda afuera a propósito: tiene claves
 const TABLAS_COPIA = ['clientes','perfiles','tareas','videos','comentarios','agencia_metricas','leads','solicitudes'];
 const claveCopia = () => 'copia-crm:'+st.user.id;
 async function leerTodo(tabla){
@@ -1027,6 +1028,7 @@ function listaVideos(vids){
     return `<div class="card click" data-v="${v.id}" style="padding:14px">
       <div class="thumb"><div class="pl">${I.play}</div></div>
       <div style="font-weight:700">${esc(v.titulo)}</div>
+      ${v.palabra?`<div class="small" style="margin-top:4px">Palabra: <b style="color:var(--txt)">${esc(v.palabra)}</b></div>`:''}
       <div class="row" style="margin-top:10px;justify-content:space-between">
         <span class="vstate ${v.estado}">${VESTADOS[v.estado]}</span>
         <span class="small">${pend?`${pend} cambio(s) pendiente(s)`:new Date(v.created_at).toLocaleDateString('es-ES')}</span>
@@ -1071,7 +1073,7 @@ async function abrirRevision(v){
         <div class="sub">Pausa donde quieras un cambio, escríbelo y queda guardado en ese segundo.</div></div>
       <div class="row">
         ${equipo
-          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn danger sm" id="rDel">Borrar video</button>`
+          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn ghost sm" id="rPal">${v.palabra?`Palabra: ${esc(v.palabra)}`:'Poner palabra'}</button><button class="btn danger sm" id="rDel">Borrar video</button>`
           : `<span class="vstate ${v.estado}" id="rEstTxt">${VESTADOS[v.estado]}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar video</button>`:''}`}
       </div>
     </div>
@@ -1111,6 +1113,13 @@ async function abrirRevision(v){
   if(equipo){
     $('#rRen').onclick=async()=>{ const t=prompt('Nuevo nombre del video:', v.titulo); if(!t?.trim()) return;
       const r=await sb.from('videos').update({titulo:t.trim()}).eq('id',v.id); if(r.error) return err(r.error); v.titulo=t.trim(); $('#main h2.title').textContent=v.titulo; toast('Nombre cambiado'); };
+    // Palabra que comenta la gente en este video: así un lead que entra solo se une a su video
+    $('#rPal').onclick=async()=>{ const t=prompt('Palabra que tiene que comentar la gente en este video (sin espacios). Vacía = ninguna.', v.palabra||''); if(t===null) return;
+      const p=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')||null;
+      if(p && (p.length<2 || p.length>20)) return toast('Usa entre 2 y 20 letras o números');
+      const r=await sb.from('videos').update({palabra:p}).eq('id',v.id);
+      if(r.error) return r.error.code==='23505' ? toast('Otro video de este cliente ya usa esa palabra') : ['PGRST204','42703'].includes(r.error.code) ? toast('Falta activar los leads automáticos') : err(r.error);
+      v.palabra=p; $('#rPal').textContent=p?'Palabra: '+p:'Poner palabra'; toast(p?'Palabra guardada':'Palabra quitada'); };
     $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; toast('Estado actualizado'); };
     $('#rDel').onclick=async()=>{ if(!confirm('¿Borrar este video y sus comentarios? No se puede deshacer.')) return;
       await sb.storage.from('videos').remove([v.storage_path]); const r=await sb.from('videos').delete().eq('id',v.id); if(r.error) return err(r.error); vuelta(); };
@@ -1302,7 +1311,7 @@ async function tabLeads(c, dentro, recargar){
   $(dentro).innerHTML = `
     <div class="head" style="margin-bottom:16px;align-items:center">
       <div class="small">${esc(P.nombre)} · ${mesTxt(st.mes)}</div>
-      <div class="row">${selectorMes()}${st.esSocio?`<button class="btn ghost" id="lAjustes">${I.gear} Cómo vende</button>`:''}<button class="btn" id="lNuevo">${I.plus} Nuevo lead</button></div>
+      <div class="row">${selectorMes()}${st.esSocio?`<button class="btn ghost" id="lAjustes">${I.gear} Cómo vende</button><button class="btn ghost" id="lConex">${I.key} Conexiones</button>`:''}<button class="btn" id="lNuevo">${I.plus} Nuevo lead</button></div>
     </div>
     <div class="grid g4" style="margin-bottom:16px">
       <div class="card kpi"><div class="ic">${I.users}</div><div class="v">${L.length}</div><div class="l">Leads del mes</div></div>
@@ -1316,7 +1325,7 @@ async function tabLeads(c, dentro, recargar){
       <tbody>${vis.map(l=>`<tr data-l="${l.id}">
         <td style="white-space:nowrap">${fechaCorta(l.fecha)}</td>
         <td>${esc(l.nombre||'Sin nombre')}${l.contacto?`<span class="s2">${esc(l.contacto)}</span>`:''}</td>
-        <td>${l.red?`<span class="pill">${esc(l.red)}</span>`:''}</td>
+        <td>${l.red?`<span class="pill">${esc(l.red)}</span>`:''}${l.origen&&l.origen!=='manual'?'<span class="s2">Entró solo</span>':''}</td>
         <td>${esc(origen(l))||'<span class="s2">—</span>'}</td>
         ${campos.map(x=>`<td>${esc(l.extra?.[x]||'')}</td>`).join('')}
         <td><select data-et="${l.id}">${Object.entries(P.etapas).map(([k,t])=>`<option value="${k}" ${l.etapa===k?'selected':''}>${t}</option>`).join('')}${P.etapas[l.etapa]?'':`<option selected>${esc(ETAPA_TXT[l.etapa]||l.etapa)}</option>`}</select></td>
@@ -1336,6 +1345,7 @@ async function tabLeads(c, dentro, recargar){
   const raiz=$(dentro);
   $('#lNuevo').onclick=()=>editarLead(c, {}, V, recargar);
   $('#lAjustes')?.addEventListener('click', ()=>ajustesLeads(c, recargar));
+  $('#lConex')?.addEventListener('click', ()=>conexionesLeads(c));
   raiz.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ st.lfiltro=b.dataset.f||null; recargar(); });
   raiz.querySelectorAll('tr[data-l]').forEach(tr=>tr.onclick=e=>{ if(e.target.closest('select,.fup')) return; editarLead(c, L.find(l=>l.id===tr.dataset.l), V, recargar); });
   raiz.querySelectorAll('[data-et]').forEach(s=>s.onchange=async()=>{
@@ -1388,6 +1398,33 @@ function editarLead(c, l, V, recargar){
     g('#lDel')?.addEventListener('click', async()=>{ if(!confirm('¿Borrar este lead? No se puede deshacer.')) return;
       const r=await sb.from('leads').delete().eq('id', l.id); if(r.error) return err(r.error); cerrar(); toast('Lead borrado'); recargar(); });
     setTimeout(()=>g('#lN').focus(),50);
+  });
+}
+// Claves para que los leads entren solos (web del cliente, chat, agenda y pagos). Solo socios.
+async function conexionesLeads(c){
+  const leer=()=>sb.from('conexiones').select('*').eq('cliente_id', c.id).maybeSingle();
+  let { data:k, error } = await leer();
+  if(error) return ['42P01','PGRST205'].includes(error.code) ? toast('Falta activar los leads automáticos en la base de datos') : err(error);
+  const oculta = s => s.slice(0,8)+'••••••••';
+  modal(`<h3>Conexiones de ${esc(c.nombre)}</h3><p class="small">Para que los leads y las ventas entren solos, con el video que los trajo.</p><div id="kBody"></div>
+    <div class="acts"><div></div><button class="btn ghost" id="kX">Cerrar</button></div>`, (ov,cerrar)=>{
+    const g=s=>ov.querySelector(s); g('#kX').onclick=cerrar;
+    const pintar=()=>{
+      if(!k){ g('#kBody').innerHTML='<div class="empty">Este cliente todavía no tiene conexiones.<br><button class="btn" id="kOn" style="margin-top:14px">Activar</button></div>';
+        g('#kOn').onclick=async()=>{ g('#kOn').disabled=true; const r=await sb.from('conexiones').insert({ cliente_id:c.id }); if(r.error) return err(r.error); ({ data:k }=await leer()); pintar(); }; return; }
+      const fila=(id,t,s,v)=>`<div class="card" style="margin-top:10px;padding:14px"><div class="row" style="justify-content:space-between"><b>${t}</b><button class="btn ghost sm" id="${id}">${I.copy} Copiar</button></div><p class="small" style="margin:6px 0 0">${s}</p><code style="font-size:12px;color:var(--muted)">${esc(v)}</code></div>`;
+      g('#kBody').innerHTML = `<div class="row" style="justify-content:space-between;margin-top:6px"><span class="st ${k.activa?'gana':'pierde'}">${k.activa?'Activas':'Apagadas'}</span><button class="btn ghost sm" id="kAct">${k.activa?'Apagar':'Encender'}</button></div>`
+        + fila('kW','Clave para su página web','Va en el formulario. Es pública: solo sirve para crear un lead nuevo.', k.clave_web)
+        + fila('kP','Clave privada','Para el chat, la agenda y los pagos. No la pongas en una web ni la envíes por chat.', oculta(k.clave_privada))
+        + `<p class="small" style="margin:14px 0 0">Cada video lleva su palabra: se pone al abrir el video. En un link va así: <b style="color:var(--txt)">?v=PALABRA</b></p><button class="btn danger sm" id="kN" style="margin-top:12px">Cambiar las dos claves</button>`;
+      const copiar=v=>navigator.clipboard.writeText(v).then(()=>toast('Copiada'),()=>toast('No se pudo copiar'));
+      g('#kW').onclick=()=>copiar(k.clave_web); g('#kP').onclick=()=>copiar(k.clave_privada);
+      g('#kAct').onclick=async()=>{ const activa=!k.activa, r=await sb.from('conexiones').update({ activa }).eq('cliente_id', c.id); if(r.error) return err(r.error); k.activa=activa; pintar(); };
+      g('#kN').onclick=async()=>{ if(!confirm('Las claves actuales dejan de funcionar y hay que poner las nuevas en la web y en el chat. ¿Seguir?')) return;
+        const u=()=>crypto.randomUUID().replace(/-/g,''), n={ clave_web:'web_'+u(), clave_privada:'priv_'+u()+u() };
+        const r=await sb.from('conexiones').update(n).eq('cliente_id', c.id); if(r.error) return err(r.error); Object.assign(k,n); pintar(); toast('Claves nuevas listas'); };
+    };
+    pintar();
   });
 }
 function ajustesLeads(c, recargar){
@@ -1477,16 +1514,17 @@ function demoClient(modo){
       ['c1',7,'Ana López','+54 9 11 5555 0199','Referido',null,'Paciente que la recomendó','no_cerrado',4,null,'Implantes'],
       ['c3',2,'Tomás Vera','@tomasvera','Instagram',null,'Reel de entrenamiento','compro',1,45,''],
       ['c3',4,'Julia Sosa','+54 9 11 5555 0144','WhatsApp',null,null,'info_enviada',2,null,''],
-    ].map(([c,d,n,ct,red,v,cont,e,s,mo,tr],i)=>({id:'l'+i,cliente_id:c,fecha:dia(d),nombre:n,contacto:ct,red,video_id:v,contenido:cont,etapa:e,seguimientos:s,monto:mo,extra:tr?{Tratamiento:tr}:{},notas:null,created_at:String(i)})),
+    ].map(([c,d,n,ct,red,v,cont,e,s,mo,tr],i)=>({id:'l'+i,cliente_id:c,fecha:dia(d),nombre:n,contacto:ct,red,video_id:v,contenido:cont,etapa:e,seguimientos:s,monto:mo,extra:tr?{Tratamiento:tr}:{},origen:v?'automatico':'manual',notas:null,created_at:String(i)})),
     tareas:[
       ['c1',s,'Editar 3 reels de tratamientos','reel','Instagram','en_proceso','u1'],['c1',s,'Guion anuncio de Navidad','anuncio',null,'libre',null],['c1',Math.max(1,s-1),'Grabación mensual','estrategia',null,'hecho','u2'],['c1',Math.min(5,s+1),'Secuencia de historias promo','secuencia','Instagram','libre',null],
       ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Reel de lanzamiento','reel','TikTok','en_proceso','u2'],['c2',Math.min(5,s+1),'Email de bienvenida','estrategia',null,'libre',null],
       ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'4 reels de entrenamientos','reel','Instagram','libre',null],
       [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,s,'Secuencia “detrás de cámaras”','secuencia','Instagram','libre',null],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],[null,Math.min(5,s+1),'Historia encuesta','historia','Instagram','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
-    videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',created_at:new Date().toISOString()}],
+    videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',created_at:new Date().toISOString()}],
     comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
     invitaciones:[{email:'cliente@demo',rol:'cliente',cliente_id:'c1'}],
+    conexiones:[{cliente_id:'c1',clave_web:'web_demo1234567890',clave_privada:'priv_demo1234567890',activa:true}],
     agencia_metricas:[{mes:m,facturacion:4200,clientes_activos:3,seguidores:1850,leads:14,notas:''},{mes:pm,facturacion:2600,clientes_activos:2,seguidores:1200,leads:9,notas:''}],
   };
   const pk = t => t==='invitaciones'?'email':t==='agencia_metricas'?'mes':'id';
@@ -1511,7 +1549,7 @@ function demoClient(modo){
       then(res){
         const T=DB[t]; if(!T) return res({ data:null, error:{ code:'PGRST205', message:'Tabla sin crear' } });
         let rows=visible(t,T).filter(r=>filters.every(f=>f(r)));
-        if(op==='insert'){ const nuevos=[].concat(payload).map(p=>({id:id(),created_at:new Date().toISOString(),...(t==='clientes'?{activo:true}:{}),...p})); T.push(...nuevos); return res({data: single?nuevos[0]:nuevos, error:null}); }
+        if(op==='insert'){ const nuevos=[].concat(payload).map(p=>({id:id(),created_at:new Date().toISOString(),...(t==='clientes'?{activo:true}:t==='conexiones'?{activa:true,clave_web:'web_demo'+id(),clave_privada:'priv_demo'+id()}:{}),...p})); T.push(...nuevos); return res({data: single?nuevos[0]:nuevos, error:null}); }
         if(op==='update'){ rows.forEach(r=>Object.assign(r,payload)); return res({data:null,error:null}); }
         if(op==='delete'){ DB[t]=T.filter(r=>!rows.includes(r)); return res({data:null,error:null}); }
         if(op==='upsert'){ [].concat(payload).forEach(p=>{ const e=T.find(r=>r[pk(t)]===p[pk(t)]); e?Object.assign(e,p):T.push({id:id(),...p}); }); return res({data:null,error:null}); }
