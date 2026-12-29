@@ -90,6 +90,7 @@ h3.blk svg{width:16px;height:16px;color:var(--a2)}
 .btn.ghost{background:transparent;box-shadow:inset 0 0 0 1.5px #fff;color:#fff}
 .btn.ghost:hover{background:#fff;color:var(--n)}
 .btn.sm{padding:6px 11px;font-size:12px}
+#volver{margin-bottom:18px}
 .btn.danger{background:transparent;box-shadow:inset 0 0 0 1.5px #FF5A5A;color:#FF7A7A}
 .btn.danger:hover{background:#FF5A5A;color:#fff}
 input,select,textarea{background:var(--n);border:1.5px solid var(--line2);border-radius:0;padding:10px 12px;width:100%;outline:none;transition:border-color .15s;font-weight:700;color:#fff}
@@ -478,7 +479,43 @@ function modal(html, onMount){
   ov.addEventListener('mousedown', e=>{ if(e.target===ov) ov.remove(); });
   document.body.appendChild(ov); onMount?.(ov, ()=>ov.remove()); return ov;
 }
-function pagina(html){ $('#main').innerHTML=`<div class="page">${html}</div>`; window.scrollTo({top:0}); }
+function pagina(html){
+  const inicio = !RUTA || ['inicio','c_inicio'].includes(RUTA.v);
+  $('#main').innerHTML=`<div class="page">${inicio?'':`<button class="btn ghost" id="volver">${I.left} Volver</button>`}${html}</div>`; window.scrollTo({top:0});
+  $('#volver')?.addEventListener('click', volver);
+}
+
+/* ================= volver atrás =================
+   Cada pantalla se anota en el historial del navegador: así funcionan el botón "Volver" y la flecha del navegador o del celular.
+   Pantalla nueva = llamar a anotar({...}) antes de pagina() y sumarla en mostrarRuta(). */
+let RUTA=null, sucio=false;
+function anotar(ruta){
+  const k=JSON.stringify(ruta), antes=RUTA&&JSON.stringify(RUTA); RUTA=ruta; sucio=false;
+  if(k===antes) return;
+  if(!antes) history.replaceState({ k, n:0 },''); else history.pushState({ k, n:(history.state?.n||0)+1 },'');
+}
+function volver(){ if(history.state?.n>0) history.back(); else if(!sucio || confirm('¿Salir sin guardar los cambios?')) st.esEquipo ? ir('inicio') : irC('c_inicio'); }
+addEventListener('popstate', e=>{
+  const k=e.state?.k; if(!k || !st.perfil || k===JSON.stringify(RUTA)) return;
+  if(sucio && !confirm('¿Salir sin guardar los cambios?')) return history.forward();
+  document.querySelectorAll('.ov').forEach(o=>o.remove());
+  RUTA=JSON.parse(k); sucio=false; mostrarRuta(RUTA).catch(err);
+});
+async function mostrarRuta(r){
+  const uno=async(t,id)=>id ? (await sb.from(t).select('*').eq('id',id).maybeSingle()).data : null;
+  if(r.g || r.r){
+    const g=r.g&&r.g!=='nuevo' ? await uno('guiones',r.g) : null, v=await uno('videos', r.r||g?.video_id), c=st.clientes?.find(x=>x.id===r.c);
+    if(JSON.stringify(RUTA)!==JSON.stringify(r)) return;   // ya se fue a otra pantalla
+    if(st.esEquipo){ st.vista='clientes'; st.cliente=r.c; menuEquipo(); } else { st.vista=r.g?'c_guiones':'c_videos'; menuCliente(); }
+    if(r.r && v) return abrirRevision(v);
+    if(r.g && st.esEquipo && c && (g || r.g==='nuevo')) return editarGuion(c, g||{}, v);
+    if(g && !st.esEquipo) return verGuion(g,v);
+    if(!st.esEquipo) return irC(st.vista);
+    st.tabCliente=r.g?'guiones':'videos'; return ir('clientes');
+  }
+  if(!st.esEquipo) return irC(r.v);
+  st.cliente=r.c||null; if(r.t) st.tabCliente=r.t; return ir(r.v);
+}
 
 /* ================= claves de acceso ================= */
 const DOMINIO = 'usuarios.replay-crm.app';
@@ -685,7 +722,7 @@ function menuEquipo(){
 function abrirCliente(id, tab='tareas'){ st.cliente=id; st.tabCliente=tab; ir('clientes'); }
 async function ir(v){
   if(!st.esSocio && ['nivel','equipo'].includes(v)) v='inicio';
-  st.vista=v; menuEquipo();
+  st.vista=v; menuEquipo(); anotar({ v, c:st.cliente||null, t:st.cliente?st.tabCliente||'tareas':null });
   await conCarga(async()=>{
     if(v==='inicio') await vInicio();
     else if(v==='calendario') await vCalendario();
@@ -1089,7 +1126,8 @@ async function abrirRevision(v){
   const equipo = st.esEquipo;
   const { data:url, error } = await sb.storage.from('videos').createSignedUrl(v.storage_path, 60*60*6);
   if(error) return err(error);
-  const vuelta = equipo ? ()=>{ st.tabCliente='videos'; ir('clientes'); } : ()=>irC('c_videos');
+  const vuelta = volver;
+  anotar({ r:v.id, c:v.cliente_id });
   const cli = equipo ? st.clientes.find(c=>c.id===v.cliente_id)?.nombre : 'Mis videos';
   pagina(`
     <div class="head">
@@ -1154,7 +1192,7 @@ async function abrirRevision(v){
       await sb.storage.from('videos').remove([v.storage_path]); const r=await sb.from('videos').delete().eq('id',v.id); if(r.error) return err(r.error); vuelta(); };
   } else {
     $('#rAprobar')?.addEventListener('click', async()=>{ if(!confirm('¿Aprobar este video tal como está?')) return;
-      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Video aprobado!'+(v.publicar_en?' '+saleTxt(v):'')); irC('c_videos'); });
+      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Video aprobado!'+(v.publicar_en?' '+saleTxt(v):'')); volver(); });
   }
 }
 /* ================= GUIONES Y VIDEO CRUDO =================
@@ -1192,7 +1230,8 @@ async function tabGuiones(c){
   $('#cBody').querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>{ const g=G.find(x=>x.id===el.dataset.g); editarGuion(c,g,vd(g)); });
 }
 function editarGuion(c,g,v){
-  const nuevo=!g.id, vuelta=()=>{ st.tabCliente='guiones'; ir('clientes'); };
+  const nuevo=!g.id, vuelta=()=>{ sucio=false; volver(); };
+  anotar({ g:g.id||'nuevo', c:c.id });
   pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">${esc(c.nombre)}</a> ${I.right.replace('<svg','<svg width="12"')} Guiones</div><h2 class="title">${nuevo?'Nuevo guion':esc(g.titulo)}</h2></div>
       <div class="row">${nuevo?'':cartelGuion(g,v)}${g.crudo_en?`<button class="btn ghost sm" id="gCrudo">${I.video} Abrir crudo</button>`:''}</div></div>
     <div class="grid g2">
@@ -1207,7 +1246,8 @@ function editarGuion(c,g,v){
           ${nuevo||g.estado==='borrador'?`<button class="btn" id="gEnv">Enviar al cliente</button>`:!v&&g.estado==='grabado'?`<button class="btn ghost" id="gRe">Pedir otra grabación</button>`:''}</div>
         ${nuevo?'':`<div class="row" style="margin-top:22px">${g.crudo_path&&v?.estado==='aprobado'?'<button class="btn danger sm" id="gLib">Borrar crudo y liberar espacio</button>':''}<button class="btn danger sm" id="gDel">Borrar guion</button></div>`}</div>
     </div>`);
-  $('#gVolver').onclick=e=>{ e.preventDefault(); vuelta(); };
+  $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
+  $('#main .page').addEventListener('input',()=>{ sucio=true; });
   const guardar=async(estado,aviso)=>{
     const f={ titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, como_grabar:$('#gC').value.trim()||null, red:$('#gR').value||null, palabra:limpiaPalabra($('#gP').value), publicar_en:deCampo($('#gF').value) };
     if(!f.titulo) return toast('Escribe un título');
@@ -1271,18 +1311,19 @@ async function vGuionesCliente(){
   $('#main').querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>{ const g=L.find(x=>x.id===el.dataset.g); verGuion(g,vd(g)); });
 }
 function verGuion(g,v){
+  anotar({ g:g.id });
   const sale=saleTxt(v||g), bloque=(t,x,gr)=>x?`<label>${t}</label><div class="guion ${gr?'gr':''}">${esc(x)}</div>`:'';
   pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">Guiones</a> ${I.right.replace('<svg','<svg width="12"')} ${esc(g.red||'Video')}</div><h2 class="title">${esc(g.titulo)}</h2>${sale?`<div class="sub">${esc(sale)}</div>`:''}</div>${cartelGuion(g,v)}</div>
     <div class="grid g2"><div class="card">${bloque('Gancho',g.gancho,1)}${bloque('Guion',g.texto)}</div>
       <div class="card">${bloque('Cómo grabarlo',g.como_grabar)}<div id="gSub"></div></div></div>`);
-  $('#gVolver').onclick=e=>{ e.preventDefault(); irC('c_guiones'); };
+  $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   const caja=$('#gSub');
   if(v){ caja.innerHTML='<label>Tu video</label><p class="small">Ya está editado.</p><button class="btn" id="gVer">Ver video</button>'; $('#gVer').onclick=()=>abrirRevision(v); return; }
   const pintar=()=>{
     caja.innerHTML=`<label>Video grabado</label>${g.estado==='grabado'?`<p class="small">Lo recibimos el ${fechaHora(g.crudo_en)}. Ya lo estamos editando. Si te equivocaste de video, sube otro.</p>`:`<p class="small">Sube el video tal como salió de la cámara, en MP4 o MOV. Máximo ${CRUDO_MAX_MB} MB.</p>`}
       <label class="btn ${g.estado==='grabado'?'ghost':''}" style="color:#fff;font-size:14px;margin:8px 0 0">${I.upload} ${g.estado==='grabado'?'Cambiar video':'Subir video'}<input type="file" id="gFile" accept="video/*,.mp4,.mov" class="hide"></label>
       <details id="gAlt" style="margin-top:16px"><summary class="small" style="cursor:pointer">¿El video pesa más? Envía un link</summary><label>Link de Drive, Dropbox o WeTransfer</label><input id="gLink" type="url" maxlength="500" placeholder="https://"><button class="btn ghost" id="gLinkOk" style="margin-top:10px">Enviar link</button></details><div id="gEstado" role="status"></div>`;
-    const entregar=async d=>{ const r=await sb.rpc('entregar_crudo',{ p_guion:g.id, ...d }); if(r.error){ err(r.error); if(caja.isConnected) pintar(); return; } toast('¡Recibido! Ya podemos editarlo'); if(caja.isConnected) irC('c_guiones'); };
+    const entregar=async d=>{ const r=await sb.rpc('entregar_crudo',{ p_guion:g.id, ...d }); if(r.error){ err(r.error); if(caja.isConnected) pintar(); return; } toast('¡Recibido! Ya podemos editarlo'); if(caja.isConnected) volver(); };
     $('#gLinkOk').onclick=()=>{ const l=$('#gLink').value.trim(); if(!/^https:\/\/[^\s"<>]+$/i.test(l)) return toast('Pega un link que empiece con https://'); entregar({ p_link:l }); };
     $('#gFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
       if(!(f.type.startsWith('video/') || /\.(mp4|mov|m4v)$/i.test(f.name))) return toast('Elige un archivo de video');
@@ -1628,7 +1669,7 @@ function menuCliente(){
 }
 function irC(v){ return conCarga(()=>irCVista(v)); }
 async function irCVista(v){
-  st.vista=v; menuCliente();
+  st.vista=v; menuCliente(); anotar({ v });
   if(v==='c_guiones') return vGuionesCliente();
   if(v==='c_leads'){
     pagina(`<div class="head"><div><div class="crumb">Tu panel</div><h2 class="title">Leads y ventas</h2><div class="sub">Anota cada persona que te escribe y en qué termina. Así vemos juntos qué contenido te trae ventas.</div></div></div><div id="lBody"></div>`);
