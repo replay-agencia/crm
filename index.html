@@ -751,7 +751,6 @@ const PLAN = { historia:HISTORIAS, secuencia:HISTORIAS,
   carrusel:{n:'Nuevo carrusel',e:'Editar carrusel',tema:'Ej: 3 mitos del blanqueamiento',g:'Guion, slide por slide',ph:'SLIDE 1\nPortada con el gancho\n\nSLIDE 2\n…',ok:'Carrusel guardado'},
   publicacion:{n:'Nueva publicación',e:'Editar publicación',tema:'Ej: Horarios de enero',g:'Texto de la imagen y descripción',ph:'',ok:'Publicación guardada'} };
 const porDia = (a,b) => (a.publicar_en||'9').localeCompare(b.publicar_en||'9');
-const botonesPlan = (ambito,cliente,semana) => [['carrusel','+ Carrusel'],['secuencia','+ Historias']].map(([k,x])=>`<button class="add" data-tipo="${k}" data-ambito="${ambito}" data-cliente="${cliente||''}" data-semana="${semana}">${x}</button>`).join('');
 function tareaHTML(t, conCliente=false){
   const p = nombreDe(t.asignado);
   const cli = conCliente ? (t.cliente_id ? st.clientes.find(c=>c.id===t.cliente_id)?.nombre : 'Agencia') : null;
@@ -767,7 +766,7 @@ function tareaHTML(t, conCliente=false){
 }
 function enlazarTareas(lista, recargar){
   $('#main').querySelectorAll('.task[data-id]').forEach(el=>el.onclick=()=>editarTarea(lista.find(t=>t.id===el.dataset.id), recargar));
-  $('#main').querySelectorAll('.add').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:el.dataset.tipo||(el.dataset.ambito==='agencia'?'reel':'otra'), red_social:el.dataset.tipo?'Instagram':null }, recargar));
+  $('#main').querySelectorAll('.add').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:'otra' }, recargar));
 }
 function editarTarea(t, recargar){
   const nueva = !t.id;
@@ -776,16 +775,16 @@ function editarTarea(t, recargar){
   modal(`
     <h3 id="fH"></h3>
     <p class="small">${t.ambito==='agencia'?'Nuestra agencia':esc(st.clientes.find(c=>c.id===t.cliente_id)?.nombre||'')} · ${mesTxt(mesT)}</p>
+    <label>Tipo</label><select id="fTi">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===t.tipo?'selected':''}>${v}</option>`).join('')}</select>
     <label id="fLt"></label><input id="fT" value="${esc(t.titulo||'')}" placeholder="Ej: Editar 3 reels de la semana">
     <label id="fLd"></label><textarea id="fD" rows="3">${esc(t.descripcion||'')}</textarea>
     <div id="fDia"><label>Día y hora en que sale</label><input id="fP" type="datetime-local" value="${paraCampo(t.publicar_en)}"></div>
     <div class="two">
       <div><label>Semana</label><select id="fS">${[1,2,3,4,5].map(s=>`<option value="${s}" ${s===t.semana?'selected':''}>Semana ${s} · días ${semanaRango(mesT,s)}</option>`).join('')}</select></div>
-      <div><label>Tipo</label><select id="fTi">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${k===t.tipo?'selected':''}>${v}</option>`).join('')}</select></div>
       <div><label>Red social</label><select id="fR"><option value="">—</option>${REDES.map(r=>`<option ${r===t.red_social?'selected':''}>${r}</option>`).join('')}</select></div>
       <div><label>Estado</label><select id="fE">${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}" ${k===t.estado?'selected':''}>${v}</option>`).join('')}</select></div>
+      <div><label>Quién lo hace</label><select id="fA">${opsEq}</select></div>
     </div>
-    <label>Quién lo hace</label><select id="fA">${opsEq}</select>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost sm" id="fYo">${I.users.replace('<svg','<svg width="14"')} Me encargo yo</button>
       <button class="btn ghost sm" id="fHecho">${I.check.replace('<svg','<svg width="14"')} Marcar hecho</button>
@@ -802,7 +801,7 @@ function editarTarea(t, recargar){
         g('#fLt').textContent=p?'Tema':'Qué hay que hacer'; g('#fT').placeholder=p?p.tema:'Ej: Editar 3 reels de la semana';
         g('#fLd').textContent=p?p.g:'Detalles'; g('#fD').rows=p?12:3; g('#fD').placeholder=p?p.ph:'Opcional';
         g('#fHecho').lastChild.textContent=p?' Marcar programado':' Marcar hecho'; };
-      porTipo(); g('#fTi').onchange=porTipo;
+      porTipo(); g('#fTi').onchange=()=>{ porTipo(); if(plan()&&!g('#fR').value) g('#fR').value='Instagram'; };
       // El día elegido manda sobre la semana
       const dia=()=>plan()&&g('#fP').value?new Date(g('#fP').value):null, semDe=d=>Math.min(5,Math.ceil(d.getDate()/7));
       g('#fP').onchange=()=>{ const d=dia(); if(d) g('#fS').value=semDe(d); };
@@ -847,7 +846,7 @@ function semanasHTML(tareas, filtro){
   return `<div class="weeks">${[1,2,3,4,5].map(s=>`<div class="week ${s===sa?'now':''}">
     <h4><b>Semana ${s}</b>${s===sa?'<span class="now-tag">Ahora</span>':`<span>días ${semanaRango(st.mes,s)}</span>`}</h4>
     ${tareas.filter(t=>t.semana===s).sort(porDia).map(t=>tareaHTML(t)).join('')}
-    <button class="add" data-ambito="${filtro.ambito}" data-cliente="${filtro.cliente_id||''}" data-semana="${s}">+ Añadir</button>${botonesPlan(filtro.ambito,filtro.cliente_id,s)}
+    <button class="add" data-ambito="${filtro.ambito}" data-cliente="${filtro.cliente_id||''}" data-semana="${s}">+ Añadir</button>
   </div>`).join('')}</div>`;
 }
 
@@ -955,7 +954,7 @@ async function vCalendario(){
     ${sem ? `
       <div class="grid g3">${filas.map(f=>`<div class="card"><div class="blkhead"><h3 class="blk">${esc(f.nombre)}</h3><span class="small">Semana ${sem}</span></div>
         ${vis.filter(t=>t.semana===sem && (f.ambito==='agencia'?t.ambito==='agencia':t.cliente_id===f.id)).sort(porDia).map(t=>tareaHTML(t)).join('')}
-        <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${sem}">+ Añadir</button>${botonesPlan(f.ambito,f.id,sem)}</div>`).join('')}</div>`
+        <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${sem}">+ Añadir</button></div>`).join('')}</div>`
     : `<div class="cal">
       <div></div>
       ${[1,2,3,4,5].map(s=>`<div class="hd ${s===sa?'now':''}"><b>Semana ${s}</b><br>días ${semanaRango(st.mes,s)} ${s===sa?'<span class="now-tag">Ahora</span>':''}</div>`).join('')}
@@ -963,7 +962,7 @@ async function vCalendario(){
         <div class="lbl ${f.ambito==='agencia'?'ag':''}" data-fila="${f.id||''}"><span class="dot"></span>${esc(f.nombre)}</div>
         ${[1,2,3,4,5].map(s=>`<div class="cell ${s===sa?'now':''}">
           ${vis.filter(t=> t.semana===s && (f.ambito==='agencia'? t.ambito==='agencia' : t.cliente_id===f.id)).sort(porDia).map(t=>tareaHTML(t)).join('')}
-          <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${s}">+ Tarea</button>${botonesPlan(f.ambito,f.id,s)}
+          <button class="add" data-ambito="${f.ambito}" data-cliente="${f.id||''}" data-semana="${s}">+ Añadir</button>
         </div>`).join('')}`).join('')}
     </div>`}`);
   enlazarMes(()=>ir('calendario'));
