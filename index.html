@@ -919,7 +919,7 @@ async function vInicio(){
         :`<div class="card kpi ok click" data-go="calendario"><div class="ic">${I.check}</div><div class="v">${T.filter(t=>t.asignado===st.user.id&&t.estado==='hecho').length}</div><div class="l">Tareas que has terminado este mes</div></div>`}
     </div>
     ${porEditar.length||salen.length||porSubir.length?`<div class="grid g2" style="margin-bottom:18px"><div class="card"><div class="blkhead"><h3 class="blk">${I.edit} Por editar</h3></div><div class="list">${porEditar.map(g=>filaV(g,'llegó '+fechaHora(g.crudo_en))).join('')||'<div class="small" style="padding:10px 0">Nada por editar</div>'}</div></div>
-      <div class="card"><div class="blkhead"><h3 class="blk">${I.cal} Para publicar</h3></div><div class="list">${salen.map(v=>filaV(v,v.publicar_en?fechaHora(v.publicar_en):'Falta la fecha',v.publicar_en&&new Date(v.publicar_en)<new Date(),true)).join('')}${porSubir.map(t=>`<div class="li"><button class="chk" data-done="${t.id}" title="Marcar publicado" aria-label="Marcar publicado">${I.check}</button><div class="tt"><b>${esc(t.titulo)}</b><span>${esc(t.cliente_id?st.clientes.find(c=>c.id===t.cliente_id)?.nombre:'Nuestra agencia')} · ${TIPOS[t.tipo]}</span></div><span class="small" style="color:#fff">${t.publicar_en?fechaHora(t.publicar_en):'Esta semana'}</span></div>`).join('')}${salen.length||porSubir.length?'':'<div class="small" style="padding:10px 0">Nada programado</div>'}</div></div></div>`:''}
+      <div class="card"><div class="blkhead"><h3 class="blk">${I.cal} Para publicar</h3></div><div class="list">${salen.map(v=>filaV(v,v.publicar_en?mayus(cuando(v)):'Falta la semana',v.publicar_en&&vencido(v),true)).join('')}${porSubir.map(t=>`<div class="li"><button class="chk" data-done="${t.id}" title="Marcar publicado" aria-label="Marcar publicado">${I.check}</button><div class="tt"><b>${esc(t.titulo)}</b><span>${esc(t.cliente_id?st.clientes.find(c=>c.id===t.cliente_id)?.nombre:'Nuestra agencia')} · ${TIPOS[t.tipo]}</span></div><span class="small" style="color:#fff">${t.publicar_en?fechaHora(t.publicar_en):'Esta semana'}</span></div>`).join('')}${salen.length||porSubir.length?'':'<div class="small" style="padding:10px 0">Nada programado</div>'}</div></div></div>`:''}
     <div class="grid g2" style="margin-bottom:18px">
       <div class="card">
         <div class="blkhead"><h3 class="blk">${I.list} Mi semana</h3><span class="small">Semana ${semHoy}</span></div>
@@ -1106,7 +1106,7 @@ async function tabCalendario(c){
   const recargar=()=>ir('clientes');
   $('#cBody').innerHTML = `
     <div class="head" style="margin-bottom:16px;align-items:center">
-      <div class="small">Los videos con fecha aparecen solos. Añade aquí los carruseles y publicaciones del mes.</div>${selectorMes()}
+      <div class="small">Los videos con semana aparecen solos. Añade aquí los carruseles y publicaciones del mes.</div>${selectorMes()}
     </div>
     ${semanasHTML(tareas, { ambito:'cliente', cliente_id:c.id }, X)}`;
   enlazarMes(recargar); enlazarTareas(tareas, recargar); enlazarContenido(X);
@@ -1151,7 +1151,7 @@ const columnaDe = ({g,v}) => v ? (v.publicado_en ? 'publicado' : v.estado==='apr
 function unir(G, V){
   const usados=new Set(), L=(G||[]).map(g=>{ const v=(V||[]).find(x=>x.id===g.video_id); if(v) usados.add(v.id); return {g,v}; });
   (V||[]).forEach(v=>{ if(!usados.has(v.id)) L.push({v}); });
-  return L.map(x=>{ const o=x.v||x.g; return { ...x, id:o.id, titulo:o.titulo, cliente_id:o.cliente_id, sale:o.publicar_en, red:x.g?.red, col:columnaDe(x) }; });
+  return L.map(x=>{ const o=x.v||x.g; return { ...x, id:o.id, titulo:o.titulo, cliente_id:o.cliente_id, sale:o.publicado_en||o.publicar_en, red:x.g?.red, col:columnaDe(x) }; });
 }
 const SUBIENDO = new Map(); // tarjeta -> %: si el tablero se vuelve a pintar, la subida se sigue viendo
 function avance(id, p){ if(p===null) SUBIENDO.delete(id); else SUBIENDO.set(id,p); document.querySelectorAll(`[data-sub="${id}"] i`).forEach(i=>i.style.width=(p||0)+'%'); }
@@ -1165,17 +1165,18 @@ function ordenCol(k, L){
 }
 function tarjeta(x, R){
   const { g, v, col }=x, eq=st.esEquipo, pend=(v?.comentarios||[]).filter(k=>!k.resuelto), sube=SUBIENDO.has(x.id), r=R?.[v?.id];
-  const marca = !v && g.estado==='borrador' ? 'Borrador' : v?.estado==='cambios' ? (eq?'Con cambios':'Corrigiendo') : col==='programado' && !x.sale ? (eq?'Falta la fecha':'') : col==='programado' && new Date(x.sale)<new Date() ? (eq?'¿Ya se publicó?':'') : '';
+  const marca = !v && g.estado==='borrador' ? 'Borrador' : col==='grabar' && g.regrabar ? 'Grabar de nuevo' : v?.estado==='cambios' ? (eq?'Con cambios':'Corrigiendo') : col==='programado' && !x.sale ? (eq?'Falta la semana':'') : col==='programado' && vencido(v) ? (eq?'¿Ya se publicó?':'') : '';
   const suelta = eq && (col==='editar' || v?.estado==='cambios');
   return `<div class="tj ${suelta?'suelta':''}" data-x="${x.id}" tabindex="0" role="button">
     ${marca?`<span class="marca ${marca==='Borrador'?'linea':''}">${marca}</span>`:''}
     <b>${esc(x.titulo)}</b>
+    ${g?.formato?`<span class="small">${esc(g.formato)}</span>`:''}
     ${saleTxt(v||g)?`<span class="small">${esc(saleTxt(v||g))}</span>`:''}
     ${pend.length && v.estado==='cambios'?`<span class="small">${pend.length===1?'1 cambio pedido':pend.length+' cambios pedidos'}</span>`:''}
     ${eq && col==='editar' && (g.crudo_path||g.crudo_link)?`<button class="btn ghost sm" data-crudo="${x.id}">${g.crudo_path?'Descargar crudo':'Abrir link'}</button>`:''}
     ${sube?`<div data-sub="${x.id}"><span class="small">Subiendo… no cierres esta ventana</span><div class="progress"><i style="width:${SUBIENDO.get(x.id)}%"></i></div></div>`
       :suelta?`<label class="soltar" data-solt="${x.id}">${v?'Suelta o elige la corrección':'Suelta o elige el editado'}<input type="file" accept="video/*" class="hide"></label>`:''}
-    ${eq && col==='programado'?`<button class="btn ghost sm" data-${x.sale?'pub':'fecha'}="${x.id}">${x.sale?'Marcar publicado':'Poner fecha'}</button>`:''}
+    ${eq && col==='programado'?`<button class="btn ghost sm" data-${x.sale?'pub':'fecha'}="${x.id}">${x.sale?'Marcar publicado':'Elegir semana'}</button>`:''}
     ${!eq && col==='grabar'?'<span class="hacer">Ver guion y subir video</span>':!eq && col==='revision'?'<span class="hacer">Ver y aprobar</span>':''}
     ${col==='publicado' && r?`<div class="res"><span><b>${r.n}</b> consultas</span><span><b>${r.b}</b> ${esc(r.bt)}</span><span><b>${r.g}</b> ventas</span></div>`:''}
   </div>`;
@@ -1216,22 +1217,23 @@ async function guardarVideo(v, d, aviso){
 }
 function marcarPublicado(v, si){
   const ya=new Date().toISOString();
-  return guardarVideo(v, si?{ publicado_en:ya, ...(v.publicar_en?{}:{ publicar_en:ya }) }:{ publicado_en:null }, si?'Marcado como publicado':'Ya no figura como publicado');
+  return guardarVideo(v, { publicado_en:si?ya:null }, si?'Marcado como publicado':'Ya no figura como publicado');
 }
 function ponerFecha(v, listo){
-  modal(`<h3>Cuándo se publica</h3><label>Día y hora</label><input id="fF" type="datetime-local" value="${paraCampo(v.publicar_en)}"><div class="acts"><button class="btn ghost" id="fX">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`, (ov,cerrar)=>{
-    ov.querySelector('#fX').onclick=cerrar; ov.querySelector('#fOk').onclick=async()=>{ if(await guardarVideo(v,{ publicar_en:deCampo(ov.querySelector('#fF').value) },'Fecha guardada')){ cerrar(); listo(); } }; });
+  modal(`<h3>Cuándo se publica</h3>${campoFecha}<p class="small" style="margin-top:12px">Alcanza con la semana. El día es solo una guía.</p><div class="acts"><button class="btn ghost" id="fX">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>`, (ov,cerrar)=>{
+    pintarFecha(ov, v); ov.querySelector('#fX').onclick=cerrar; ov.querySelector('#fOk').onclick=async()=>{ if(await guardarVideo(v, leerFecha(ov),'Guardado')){ cerrar(); listo(); } }; });
 }
 /* --- videos dentro del calendario: salen de su fecha, no se cargan dos veces --- */
 const semanaDe = x => { const d=new Date(x.sale); return Math.min(5, Math.ceil(d.getDate()/7)); };
 async function contenidoDelMes(cliente_id){
   const desde=new Date(st.mes.getFullYear(),st.mes.getMonth(),1).toISOString(), hasta=new Date(st.mes.getFullYear(),st.mes.getMonth()+1,1).toISOString();
-  const leer=async(t,sel)=>{ let q=sb.from(t).select(sel).gte('publicar_en',desde).lt('publicar_en',hasta); if(cliente_id) q=q.eq('cliente_id',cliente_id); const { data, error }=await q; if(error){ if(faltaBase(error)) return []; throw error; } return data; };
-  const [V,G]=await Promise.all([leer('videos','*, comentarios(id,resuelto)'), leer('guiones','*')]);
-  return unir(G.filter(g=>!g.video_id), V);
+  const leer=async(t,sel,k='publicar_en')=>{ let q=sb.from(t).select(sel).gte(k,desde).lt(k,hasta); if(cliente_id) q=q.eq('cliente_id',cliente_id); const { data, error }=await q; if(error){ if(faltaBase(error)) return []; throw error; } return data; };
+  const sel='*, comentarios(id,resuelto)', [V,P,G]=await Promise.all([leer('videos',sel), leer('videos',sel,'publicado_en'), leer('guiones','*')]);
+  // Lo ya publicado va en la semana en que salió de verdad, no en la estimada
+  return unir(G.filter(g=>!g.video_id), [...V.filter(v=>!v.publicado_en), ...P]);
 }
 const semanaMezcla = (T, X) => [...T.map(t=>({ f:t.publicar_en||'9', h:tareaHTML(t) })), ...X.map(x=>({ f:x.sale, h:contenidoHTML(x) }))].sort((a,b)=>a.f.localeCompare(b.f)).map(y=>y.h).join('');
-const contenidoHTML = x => `<div class="task video ${x.col==='publicado'?'hecho':''}" data-x="${x.id}"><div class="t">${esc(x.titulo)}</div><div class="small" style="margin-top:4px">${fechaHora(x.sale)}</div><div class="m"><span class="pill">Video</span><span class="st ${x.col==='publicado'?'hecho':x.col==='programado'?'en_proceso':'libre'}">${nombreCol(x.col)}</span></div></div>`;
+const contenidoHTML = x => `<div class="task video ${x.col==='publicado'?'hecho':''}" data-x="${x.id}"><div class="t">${esc(x.titulo)}</div><div class="small" style="margin-top:4px">${x.col!=='publicado'&&(x.v||x.g).solo_semana?'Sin día fijo':fechaDia(x.sale)}</div><div class="m"><span class="pill">Video</span><span class="st ${x.col==='publicado'?'hecho':x.col==='programado'?'en_proceso':'libre'}">${nombreCol(x.col)}</span></div></div>`;
 function enlazarContenido(X){ $('#main').querySelectorAll('.task[data-x]').forEach(el=>el.onclick=()=>abrirContenido(X.find(x=>x.id===el.dataset.x))); }
 async function subirVideo(c, file, g, zona){
   if(!file) return; if(!esVideo(file)) return toast('Eso no es un video');
@@ -1245,7 +1247,7 @@ async function subirVideo(c, file, g, zona){
   try{
     await subirConProgreso(path, file, p=>avance(clave,p));
     const fila = { cliente_id:c.id, titulo:titulo||file.name, storage_path:path, subido_por:st.user.id };
-    if(g) Object.assign(fila, { publicar_en:g.publicar_en, palabra:g.palabra });
+    if(g) Object.assign(fila, { publicar_en:g.publicar_en, solo_semana:!!g.solo_semana, palabra:g.palabra });
     let r = await sb.from('videos').insert(fila).select('id').single(), repetida = r.error?.code==='23505' && fila.palabra;
     if(repetida){ fila.palabra=null; r = await sb.from('videos').insert(fila).select('id').single(); }
     if(r.error) throw r.error;
@@ -1302,7 +1304,7 @@ async function abrirRevision(v){
         <div class="sub">Pausa donde quieras un cambio, escríbelo y queda guardado en ese segundo.</div></div>
       <div class="row">
         ${equipo
-          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn ghost sm" id="rPal">${v.palabra?`Palabra: ${esc(v.palabra)}`:'Poner palabra'}</button><button class="btn ghost sm hide" id="rGui">Ver guion</button><button class="btn ghost sm" id="rFec">${v.publicar_en?'Sale '+fechaHora(v.publicar_en):'Poner fecha'}</button><button class="btn ghost sm ${v.estado==='aprobado'?'':'hide'}" id="rPub">${v.publicado_en?'Quitar publicado':'Marcar publicado'}</button><button class="btn danger sm" id="rDel">Borrar video</button>`
+          ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn ghost sm" id="rPal">${v.palabra?`Palabra: ${esc(v.palabra)}`:'Poner palabra'}</button><button class="btn ghost sm hide" id="rGui">Ver guion</button><button class="btn ghost sm" id="rFec">${planTxt(v)||'Elegir semana'}</button><button class="btn ghost sm ${v.estado==='aprobado'?'':'hide'}" id="rPub">${v.publicado_en?'Quitar publicado':'Marcar publicado'}</button><button class="btn danger sm" id="rDel">Borrar video</button>`
           : `<button class="btn ghost sm hide" id="rGui">Ver guion</button>${saleTxt(v)?`<span class="small">${esc(saleTxt(v))}</span>`:''}<span class="vstate ${v.estado}" id="rEstTxt">${estadoVideo(v)}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar video</button>`:''}`}
       </div>
     </div>
@@ -1352,15 +1354,15 @@ async function abrirRevision(v){
       const r=await sb.from('videos').update({palabra:p}).eq('id',v.id);
       if(r.error) return r.error.code==='23505' ? toast('Otro video de este cliente ya usa esa palabra') : ['PGRST204','42703'].includes(r.error.code) ? toast('Falta activar los leads automáticos') : err(r.error);
       v.palabra=p; $('#rPal').textContent=p?'Palabra: '+p:'Poner palabra'; toast(p?'Palabra guardada':'Palabra quitada'); };
-    $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; $('#rPub').classList.toggle('hide',v.estado!=='aprobado'); $('#rCorr').classList.toggle('hide',v.estado!=='cambios'); toast('Estado actualizado'); };
-    const pintarFechas=()=>{ $('#rFec').textContent=v.publicar_en?'Sale '+fechaHora(v.publicar_en):'Poner fecha'; $('#rPub').textContent=v.publicado_en?'Quitar publicado':'Marcar publicado'; };
+    $('#rEst').onchange=async e=>{ const r=await sb.from('videos').update({estado:e.target.value}).eq('id',v.id); if(r.error) return err(r.error); v.estado=e.target.value; pintarFechas(); $('#rPub').classList.toggle('hide',v.estado!=='aprobado'); $('#rCorr').classList.toggle('hide',v.estado!=='cambios'); toast('Estado actualizado'); };
+    const pintarFechas=()=>{ $('#rFec').textContent=planTxt(v)||'Elegir semana'; $('#rPub').textContent=v.publicado_en?'Quitar publicado':'Marcar publicado'; };
     $('#rPub').onclick=async()=>{ if(await marcarPublicado(v,!v.publicado_en)) pintarFechas(); };
     $('#rFec').onclick=()=>ponerFecha(v, pintarFechas);
     $('#rDel').onclick=async()=>{ if(!confirm('¿Borrar este video y sus comentarios? No se puede deshacer.')) return;
       await sb.storage.from('videos').remove([v.storage_path]); const r=await sb.from('videos').delete().eq('id',v.id); if(r.error) return err(r.error); vuelta(); };
   } else {
     $('#rAprobar')?.addEventListener('click', async()=>{ if(!confirm('¿Aprobar este video tal como está?')) return;
-      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Video aprobado!'+(v.publicar_en?' '+saleTxt(v):'')); volver(); });
+      const r=await sb.rpc('marcar_video',{ p_video:v.id, p_estado:'aprobado' }); if(r.error) return err(r.error); toast('¡Video aprobado! '+planTxt({...v,estado:'aprobado'})); volver(); });
   }
 }
 /* ================= GUIONES Y VIDEO CRUDO =================
@@ -1370,13 +1372,44 @@ async function abrirRevision(v){
 const CRUDO_MAX_MB = 50; // tope del plan gratis de Supabase. Al pasar a un plan pago, subirlo aquí y en Supabase (Storage > Settings)
 const GESTADOS = {borrador:'Borrador',por_grabar:'Por grabar',grabado:'Por editar'};
 const fechaHora = d => new Date(d).toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const fechaDia = d => new Date(d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'});
+/* --- cuándo sale un video: una semana del mes y, si se sabe, un día estimado ---
+   publicar_en = ese día (o el primero de la semana) al mediodía · solo_semana = todavía no hay día */
+const semanaIni = d => { const x=new Date(d); return new Date(x.getFullYear(),x.getMonth(),(Math.min(5,Math.ceil(x.getDate()/7))-1)*7+1,12); };
+const semanaFin = d => { const a=semanaIni(d); return new Date(a.getFullYear(),a.getMonth(),Math.min(a.getDate()+6,diasMes(a)),12); };
+const semanaTxt = d => { const a=semanaIni(d), b=semanaFin(d); return `semana del ${a.getDate()}${b>a?' al '+b.getDate():''} de ${MESES[a.getMonth()]}`; };
+const mayus = t => t[0].toUpperCase()+t.slice(1);
+const cuando = o => o.solo_semana ? semanaTxt(o.publicar_en) : fechaDia(o.publicar_en);
+const vencido = o => { const f=o.solo_semana?semanaFin(o.publicar_en):new Date(o.publicar_en); f.setHours(23,59,59); return f<new Date(); };
+const campoFecha = '<div class="two"><div><label>Semana en que sale</label><select id="qSem"></select></div><div><label>Día estimado</label><select id="qDia"></select></div></div>';
+function pintarFecha(raiz, o){
+  const S=raiz.querySelector('#qSem'), D=raiz.querySelector('#qDia'), L=[], propia=o.publicar_en&&semanaIni(o.publicar_en);
+  for(let d=semanaIni(hoy); L.length<12;){ L.push(d); const f=semanaFin(d); d=new Date(f.getFullYear(),f.getMonth(),f.getDate()+1,12); }
+  if(propia && !L.some(d=>+d===+propia)) L.unshift(propia);
+  S.innerHTML='<option value="">Sin definir</option>'+L.map(d=>`<option value="${d.toISOString()}" ${propia&&+d===+propia?'selected':''}>${d.getDate()}${semanaFin(d)>d?' al '+semanaFin(d).getDate():''} ${MESES[d.getMonth()].slice(0,3)}</option>`).join('');
+  const dias=elegido=>{ const X=[]; if(S.value) for(let d=semanaIni(S.value), f=semanaFin(S.value); d<=f; d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,12)) X.push(d);
+    D.disabled=!S.value; D.innerHTML='<option value="">Sin día fijo</option>'+X.map(d=>`<option value="${d.toISOString()}" ${elegido&&new Date(elegido).toDateString()===d.toDateString()?'selected':''}>${fechaDia(d)}</option>`).join(''); };
+  dias(o.solo_semana?null:o.publicar_en); S.onchange=()=>dias();
+}
+const leerFecha = raiz => { const s=raiz.querySelector('#qSem').value, d=raiz.querySelector('#qDia').value; return { publicar_en:d||s||null, solo_semana:!!s&&!d }; };
+/* --- lista con "Otra": si se elige, aparece un campo para escribirla --- */
+const FORMATOS = ['Cara a cámara','Pantalla dividida','UGC','Pantalla verde','Texto sobre b-roll','Entrevista','En la calle','Reacción','Clon','Lista','Ranking','Tutorial','Pizarra','Responder preguntas','Storytelling','POV','Un día en la vida','Selfie','Podcast','Descargo','Antes y después','Cinematográfico','Animación'];
+const REDES_VIDEO = ['Todas','Instagram','YouTube','TikTok'];
+const redTxt = r => r==='Todas' ? 'Todas las redes' : r;
+function campoLista(id, L, val, otra, max){
+  const fuera=val && !L.includes(val);
+  return `<select id="${id}"><option value="">Sin elegir</option>${L.map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}<option value="*" ${fuera?'selected':''}>${otra}</option></select><input id="${id}O" class="${fuera?'':'hide'}" style="margin-top:8px" maxlength="${max}" value="${fuera&&val!==otra?esc(val):''}" placeholder="¿Cuál?" aria-label="Escribe cuál">`;
+}
+const enlazarLista = id => { $('#'+id).onchange=e=>{ const si=e.target.value==='*'; $('#'+id+'O').classList.toggle('hide',!si); if(si) $('#'+id+'O').focus(); }; };
+const leerLista = (id, otra) => { const v=$('#'+id).value; return v==='*' ? $('#'+id+'O').value.trim()||otra : v||null; };
 const paraCampo = d => { if(!d) return ''; const x=new Date(d); return new Date(x-x.getTimezoneOffset()*60000).toISOString().slice(0,16); };
 const deCampo = v => v ? new Date(v).toISOString() : null;
 const limpiaPalabra = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')||null;
 const faltaBase = e => ['42P01','42703','PGRST204','PGRST205'].includes(e?.code);
 // Aprobado y con fecha = programado
 const estadoVideo = v => v.publicado_en ? 'Publicado' : v.estado==='aprobado' && v.publicar_en ? 'Programado' : VESTADOS[v.estado];
-const saleTxt = v => v.publicado_en ? 'Publicado '+fechaHora(v.publicado_en) : v.publicar_en ? 'Sale '+fechaHora(v.publicar_en) : '';
+const planTxt = v => !v.publicar_en ? '' : v.estado!=='aprobado' ? 'Estimado: '+cuando(v) : (v.solo_semana?'Sale en la ':'Sale ')+cuando(v);
+const saleTxt = v => v.publicado_en ? 'Publicado '+fechaDia(v.publicado_en) : planTxt(v);
 const cartelGuion = (g,v) => v ? `<span class="vstate ${v.estado}">${!st.esEquipo&&v.estado==='cambios'?'Corrigiendo':estadoVideo(v)}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${!st.esEquipo&&g.estado==='grabado'?'En edición':GESTADOS[g.estado]}</span>`;
 
 async function leerGuiones(cliente_id){
@@ -1395,36 +1428,40 @@ function editarGuion(c,g,v){
         <label>Gancho</label><textarea id="gG" rows="2" maxlength="500">${esc(g.gancho||'')}</textarea>
         <label>Guion, separado en partes</label><textarea id="gX" rows="14" maxlength="12000">${esc(g.texto||'')}</textarea></div>
       <div class="card"><label>Cómo y dónde grabarlo</label><textarea id="gC" rows="5" maxlength="2000" placeholder="Ej: en el consultorio, de pie, celular en vertical">${esc(g.como_grabar||'')}</textarea>
-        <div class="two"><div><label>Red</label><select id="gR"><option value="">Sin elegir</option>${REDES.map(r=>`<option ${r===g.red?'selected':''}>${r}</option>`).join('')}</select></div>
+        <label>Formato</label>${campoLista('gFo',FORMATOS,g.formato,'Otro',60)}
+        <div class="two"><div><label>Red</label>${campoLista('gR',REDES_VIDEO,nuevo?'Todas':g.red,'Otra',40)}</div>
         <div><label>Palabra que comentan</label><input id="gP" maxlength="20" value="${esc(g.palabra||'')}" placeholder="Ej: BLANCO" ${v?'disabled':''}></div></div>
-        <label>Cuándo se publica</label><input id="gF" type="datetime-local" value="${paraCampo((v||g).publicar_en)}">
+        ${campoFecha}<p class="small" style="margin-top:8px">Opcional: puedes elegir la semana ahora o cuando el video esté editado.</p>
         <div class="row" style="margin-top:18px"><button class="btn ${nuevo||g.estado==='borrador'?'ghost':''}" id="gOk">${nuevo||g.estado==='borrador'?'Guardar borrador':'Guardar cambios'}</button>
           ${nuevo||g.estado==='borrador'?`<button class="btn" id="gEnv">Enviar al cliente</button>`:!v&&g.estado==='grabado'?`<button class="btn ghost" id="gRe">Pedir otra grabación</button>`:''}</div>
+        ${!v&&g.estado==='grabado'?'<p class="small" style="margin-top:8px">Si lo que grabó no sirve, pide otra grabación y escribe qué cambiar. La tarjeta vuelve a “Por grabar” y el cliente ve tu nota.</p>':''}
         ${nuevo?'':`<div class="row" style="margin-top:22px">${g.crudo_path&&v?.estado==='aprobado'?'<button class="btn danger sm" id="gLib">Borrar crudo y liberar espacio</button>':''}<button class="btn danger sm" id="gDel">Borrar guion</button></div>`}${v?'':'<div id="gSubE" style="margin-top:24px;border-top:1px solid var(--line);padding-top:8px"></div>'}</div>
     </div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   $('#main .page').addEventListener('input',()=>{ sucio=true; });
-  const guardar=async(estado,aviso)=>{
-    const f={ titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, como_grabar:$('#gC').value.trim()||null, red:$('#gR').value||null, palabra:limpiaPalabra($('#gP').value), publicar_en:deCampo($('#gF').value) };
+  pintarFecha($('#main'), v||g); enlazarLista('gFo'); enlazarLista('gR');
+  const guardar=async(estado,aviso,extra)=>{
+    const fecha=leerFecha($('#main'));
+    const f={ titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, como_grabar:$('#gC').value.trim()||null, formato:leerLista('gFo','Otro'), red:leerLista('gR','Otra'), palabra:limpiaPalabra($('#gP').value), ...fecha, ...extra };
     if(!f.titulo) return toast('Escribe un título');
     if(f.palabra && f.palabra.length<2) return toast('La palabra necesita 2 letras o más');
     if(estado==='por_grabar' && !f.texto && !f.gancho) return toast('Escribe el guion antes de enviarlo');
     if(estado) f.estado=estado;
     const r = nuevo ? await sb.from('guiones').insert({ ...f, cliente_id:c.id }) : await sb.from('guiones').update(f).eq('id',g.id); if(r.error) return err(r.error);
-    if(v){ const r2=await sb.from('videos').update({ publicar_en:f.publicar_en }).eq('id',v.id); if(r2.error) return err(r2.error); }
+    if(v){ const r2=await sb.from('videos').update(fecha).eq('id',v.id); if(r2.error) return err(r2.error); }
     toast(aviso); vuelta(); };
   const cajaE=$('#gSubE'), pintarE=()=>{
     if(nuevo){ cajaE.innerHTML='<label>Video crudo</label><p class="small">Guarda el guion y después podrás subir aquí el video grabado.</p>'; return; }
-    if(g.crudo_en){
-      cajaE.innerHTML=`<label>Video editado</label><div id="vUp"></div><label class="zona alta" id="gZonaV">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" id="gFileV" accept="video/*" class="hide"></label><p class="small">El crudo llegó ${fechaHora(g.crudo_en)}.</p><button class="btn ghost sm" id="gOtro">Cambiar el crudo</button>`;
+    if(g.estado==='grabado'){
+      cajaE.innerHTML=`<label>Video editado</label><div id="vUp"></div><label class="zona alta" id="gZonaV">${I.upload}<span><b>Arrastra aquí el video editado</b><br>o haz clic para buscarlo</span><input type="file" id="gFileV" accept="video/*" class="hide"></label><p class="small">${g.crudo_en?`El crudo llegó ${fechaHora(g.crudo_en)}.`:''}</p><button class="btn ghost sm" id="gOtro">Cambiar el crudo</button>`;
       const subirV=f=>{ if(!f) return; if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); st.tabCliente='videos'; subirVideo(c, f, g); };
       $('#gFileV').onchange=e=>subirV(e.target.files[0]); soltar($('#gZonaV'), subirV); $('#gOtro').onclick=()=>pintarCrudo(); return;
     }
     pintarCrudo();
   }, pintarCrudo=()=>{
-    cajaE.innerHTML=`<label>Video crudo</label><p class="small">${g.crudo_en?'Llegó '+fechaHora(g.crudo_en)+'. Está por editar.':'Lo sube el cliente desde su panel, o lo subes tú aquí.'}</p>
+    cajaE.innerHTML=`<label>Video crudo</label><p class="small">${g.regrabar?'Pediste otra grabación: “'+esc(g.regrabar)+'”':g.estado==='grabado'&&g.crudo_en?'Llegó '+fechaHora(g.crudo_en)+'. Está por editar.':'Lo sube el cliente desde su panel, o lo subes tú aquí.'}</p>
       <label class="zona" id="gZonaE">${I.upload}<span><b>${g.crudo_en?'Cambiar video':'Subir video'}</b> Arrástralo aquí o haz clic para buscarlo</span><input type="file" id="gFileE" accept="video/*,.mp4,.mov" class="hide"></label><div class="row"><button class="btn ghost" id="gLinkE">Pegar link</button></div>`;
-    const listo=async d=>{ const r=await sb.from('guiones').update({ estado:'grabado', crudo_path:null, crudo_link:null, ...d, crudo_en:new Date().toISOString() }).eq('id',g.id); if(r.error) throw r.error;
+    const listo=async d=>{ const r=await sb.from('guiones').update({ estado:'grabado', crudo_path:null, crudo_link:null, regrabar:null, ...d, crudo_en:new Date().toISOString() }).eq('id',g.id); if(r.error) throw r.error;
       toast('Video recibido: ya está por editar'); if(cajaE.isConnected){ sucio=false; st.tabCliente='videos'; ir('clientes'); } };
     $('#gFileE').onclick=e=>{ if(sucio){ e.preventDefault(); toast('Guarda los cambios del guion antes de subir el video'); } };
     const subirE=f=>{ if(sucio) return toast('Guarda los cambios del guion antes de subir el video'); subirCrudo(g, f, cajaE, { listo:p=>listo({ crudo_path:p }), fallo:()=>{ if(cajaE.isConnected) pintarCrudo(); }, grande:x=>toast(x+' Usa un link.') }); };
@@ -1435,7 +1472,9 @@ function editarGuion(c,g,v){
   if(cajaE){ cajaE.addEventListener('input',e=>e.stopPropagation()); pintarE(); }
   $('#gOk').onclick=()=>guardar(null,'Guion guardado');
   $('#gEnv')?.addEventListener('click',()=>guardar('por_grabar','Listo: el cliente ya lo ve en su panel'));
-  $('#gRe')?.addEventListener('click',()=>guardar('por_grabar','El cliente ya puede subir otra grabación'));
+  $('#gRe')?.addEventListener('click',()=>modal('<h3>Pedir otra grabación</h3><label>¿Qué tiene que cambiar?</label><textarea id="reT" rows="4" maxlength="1000" placeholder="Ej: no se escucha bien la parte 2. Grábala en un lugar sin ruido."></textarea><div class="acts"><button class="btn ghost" id="reX">Cancelar</button><button class="btn" id="reOk">Pedir al cliente</button></div>', (ov,cerrar)=>{
+    const t=ov.querySelector('#reT'); t.focus(); ov.querySelector('#reX').onclick=cerrar;
+    ov.querySelector('#reOk').onclick=()=>{ const x=t.value.trim(); if(!x) return toast('Escribe qué tiene que cambiar'); cerrar(); guardar('por_grabar','Listo: el cliente ya ve tu nota',{ regrabar:x }); }; }));
   $('#gCrudo')?.addEventListener('click',()=>abrirCrudo(g));
   $('#gLib')?.addEventListener('click',async()=>{ if(!confirm('¿Borrar el video crudo? El video editado se queda. No se puede deshacer.')) return;
     try{ await borrarCrudos(g); }catch(e){ return err(e); } const r=await sb.from('guiones').update({ crudo_path:null, crudo_en:null }).eq('id',g.id); if(r.error) return err(r.error); toast('Crudo borrado'); vuelta(); });
@@ -1503,9 +1542,9 @@ async function vVideosCliente(){
 function verGuion(g,v){
   anotar({ g:g.id });
   const sale=saleTxt(v||g), bloque=(t,x,gr)=>x?`<label>${t}</label><div class="guion ${gr?'gr':''}">${esc(x)}</div>`:'';
-  pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">Videos</a> ${I.right.replace('<svg','<svg width="12"')} ${esc(g.red||'Video')}</div><h2 class="title">${esc(g.titulo)}</h2>${sale?`<div class="sub">${esc(sale)}</div>`:''}</div>${cartelGuion(g,v)}</div>
+  pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">Videos</a> ${I.right.replace('<svg','<svg width="12"')} Guion</div><h2 class="title">${esc(g.titulo)}</h2>${sale?`<div class="sub">${esc(sale)}</div>`:''}</div>${cartelGuion(g,v)}</div>
     <div class="grid g2"><div class="card">${bloque('Gancho',g.gancho,1)}${bloque('Guion',g.texto)}</div>
-      <div class="card">${bloque('Cómo grabarlo',g.como_grabar)}<div id="gSub"></div></div></div>`);
+      <div class="card">${!v&&g.estado==='por_grabar'?bloque('Hay que grabarlo de nuevo',g.regrabar):''}${bloque('Formato',g.formato)}${bloque('Cómo y dónde grabarlo',g.como_grabar)}${bloque('Dónde se publica',redTxt(g.red))}<div id="gSub"></div></div></div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   const caja=$('#gSub');
   if(v){ caja.innerHTML='<label>Tu video</label><p class="small">Ya está editado.</p><button class="btn" id="gVer">Ver video</button>'; $('#gVer').onclick=()=>abrirRevision(v); return; }
@@ -1917,9 +1956,9 @@ async function irCVista(v){
   const L=unir(G,vids), de=k=>ordenCol(k, L.filter(x=>x.col===k)), toca=[...de('revision'),...de('grabar')], sale=de('programado').filter(x=>x.sale);
   pagina(`
     <div class="hero"><h2>${saludo()}${st.miCliente?', '+esc(st.miCliente.nombre):''} 👋</h2><p>${toca.length?(toca.length===1?'Hay 1 cosa que depende de ti.':`Hay ${toca.length} cosas que dependen de ti.`):'Estás al día. No tienes nada pendiente.'}</p></div>
-    ${toca.length?`<h3 class="blk" style="margin-bottom:12px">Lo que te toca</h3><div class="grid g3" style="margin-bottom:26px">${toca.map(x=>`<div class="tj toca" data-x="${x.id}" tabindex="0" role="button"><span class="marca">${x.v?'Revisa este video':'Graba este guion'}</span><b>${esc(x.titulo)}</b>${x.sale?`<span class="small">${esc(saleTxt(x.v||x.g))}</span>`:''}<span class="hacer">${x.v?'Ver y aprobar':'Ver guion y subir video'}</span></div>`).join('')}</div>`:''}
+    ${toca.length?`<h3 class="blk" style="margin-bottom:12px">Lo que te toca</h3><div class="grid g3" style="margin-bottom:26px">${toca.map(x=>`<div class="tj toca" data-x="${x.id}" tabindex="0" role="button"><span class="marca">${x.v?'Revisa este video':x.g.regrabar?'Graba este guion de nuevo':'Graba este guion'}</span><b>${esc(x.titulo)}</b>${x.sale?`<span class="small">${esc(saleTxt(x.v||x.g))}</span>`:''}<span class="hacer">${x.v?'Ver y aprobar':'Ver guion y subir video'}</span></div>`).join('')}</div>`:''}
     <div class="blkhead"><h3 class="blk">Próximos en salir</h3><a href="#" class="small" id="cCal">Ver calendario</a></div>
-    <div class="card" style="padding:6px 20px"><div class="list">${sale.slice(0,5).map(x=>`<div class="li"><div class="tt"><b>${esc(x.titulo)}</b></div><span class="small" style="color:#fff">${fechaHora(x.sale)}</span></div>`).join('')||'<div class="small" style="padding:12px 0">Cuando apruebes un video, aquí verás cuándo sale.</div>'}</div></div>`);
+    <div class="card" style="padding:6px 20px"><div class="list">${sale.slice(0,5).map(x=>`<div class="li"><div class="tt"><b>${esc(x.titulo)}</b></div><span class="small" style="color:#fff">${mayus(cuando(x.v))}</span></div>`).join('')||'<div class="small" style="padding:12px 0">Cuando apruebes un video, aquí verás cuándo sale.</div>'}</div></div>`);
   enlazarTablero(L, st.miCliente, ()=>irC('c_inicio'));
   $('#cCal').onclick=e=>{ e.preventDefault(); irC('c_calendario'); };
 }
@@ -1949,9 +1988,9 @@ function demoClient(modo){
       ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'Carrusel · Rutina de 20 minutos','carrusel','Instagram','libre',null],
       [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
-    videos:[{id:'v4',cliente_id:'c1',titulo:'Reel 0 · Primera visita',palabra:'VISITA',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()-5*864e5).toISOString(),publicado_en:new Date(Date.now()-5*864e5).toISOString(),created_at:'1'},{id:'v5',cliente_id:'c1',titulo:'Reel 6 · Limpieza',storage_path:'demo',estado:'aprobado',publicar_en:null,created_at:'2'},{id:'v6',cliente_id:'c1',titulo:'Reel 7 · Sensibilidad',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+864e5).toISOString(),created_at:'2'},{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
+    videos:[{id:'v4',cliente_id:'c1',titulo:'Reel 0 · Primera visita',palabra:'VISITA',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()-5*864e5).toISOString(),publicado_en:new Date(Date.now()-5*864e5).toISOString(),created_at:'1'},{id:'v5',cliente_id:'c1',titulo:'Reel 6 · Limpieza',storage_path:'demo',estado:'aprobado',publicar_en:null,created_at:'2'},{id:'v6',cliente_id:'c1',titulo:'Reel 7 · Sensibilidad',storage_path:'demo',estado:'aprobado',publicar_en:semanaIni(Date.now()).toISOString(),solo_semana:true,created_at:'2'},{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
     comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
-    guiones:[{id:'g0',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',texto:'PARTE 1\nLo que nadie te cuenta del blanqueamiento.',red:'Instagram',palabra:'BLANCO',estado:'grabado',video_id:'v1',created_at:'0'},{id:'g1',cliente_id:'c1',titulo:'Reel 3 · Miedo al dentista',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',red:'Instagram',palabra:'CALMA',publicar_en:new Date(Date.now()+6*864e5).toISOString(),estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'Reel 4 · Cepillado',texto:'Tres errores al cepillarte.',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'Reel 5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
+    guiones:[{id:'g0',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',texto:'PARTE 1\nLo que nadie te cuenta del blanqueamiento.',red:'Instagram',palabra:'BLANCO',estado:'grabado',video_id:'v1',created_at:'0'},{id:'g1',cliente_id:'c1',titulo:'Reel 3 · Miedo al dentista',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',formato:'Cara a cámara',red:'Todas',palabra:'CALMA',publicar_en:semanaIni(Date.now()+6*864e5).toISOString(),solo_semana:true,estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'Reel 4 · Cepillado',texto:'Tres errores al cepillarte.',formato:'Pantalla dividida',red:'TikTok',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g4',cliente_id:'c1',titulo:'Reel 8 · Encías',texto:'Por qué sangran las encías.',formato:'UGC',red:'Instagram',estado:'por_grabar',regrabar:'No se escucha bien el final. Grábalo en un lugar sin ruido.',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'Reel 5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
     invitaciones:[{email:'cliente@demo',rol:'cliente',cliente_id:'c1'}],
     leads_ajustes:[{cliente_id:'c1',ticket:320}],
     conexiones:[{cliente_id:'c1',clave_web:'web_demo1234567890',clave_privada:'priv_demo1234567890',activa:true}],
@@ -1996,7 +2035,7 @@ function demoClient(modo){
     from,
     rpc:async(fn,a)=>{
       if(fn==='progreso_cliente') return {data:DB.tareas.filter(t=>t.cliente_id==='c1'&&t.mes===a.p_mes).map(({asignado,...r})=>r),error:null};
-      if(fn==='entregar_crudo'){ const g=DB.guiones.find(x=>x.id===a.p_guion); Object.assign(g,{estado:'grabado',crudo_path:a.p_path||null,crudo_link:a.p_link||null,crudo_en:new Date().toISOString()}); }
+      if(fn==='entregar_crudo'){ const g=DB.guiones.find(x=>x.id===a.p_guion); Object.assign(g,{estado:'grabado',crudo_path:a.p_path||null,crudo_link:a.p_link||null,regrabar:null,crudo_en:new Date().toISOString()}); }
       if(fn==='marcar_video'){ const v=DB.videos.find(x=>x.id===a.p_video); if(v) v.estado=a.p_estado; }
       return {data:null,error:null};
     },
