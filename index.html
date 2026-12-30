@@ -1430,15 +1430,25 @@ async function leerGuiones(cliente_id){
   if(error){ if(faltaBase(error)) return null; throw error; }
   return data;
 }
+// Título = número + gancho: "R4 · ¿Hace cuánto que evitas ir al dentista?"
+const numReel = t => +(/^\s*R(?:eel)?\s*(\d+)/i.exec(t||'')?.[1]||0);
+const tituloReel = (n, gancho) => { const h=(gancho||'').replace(/\s+/g,' ').trim(), t=`R${n} · ${h}`; return t.length>160 ? t.slice(0,159).trimEnd()+'…' : t; };
+async function siguienteReel(cliente_id){
+  const [G,V]=await Promise.all([leerGuiones(cliente_id), sb.from('videos').select('titulo').eq('cliente_id',cliente_id)]);
+  return Math.max(0, ...[...(G||[]),...(V.data||[])].map(x=>numReel(x.titulo)))+1;
+}
 function editarGuion(c,g,v){
-  const nuevo=!g.id, vuelta=()=>{ sucio=false; volver(); };
+  const nuevo=!g.id, mismoTitulo=v?.titulo===g.titulo, vuelta=()=>{ sucio=false; volver(); };
   anotar({ g:g.id||'nuevo', c:c.id });
   pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">${esc(c.nombre)}</a> ${I.right.replace('<svg','<svg width="12"')} Guion</div><h2 class="title">${nuevo?'Nuevo guion':esc(g.titulo)}</h2></div>
       <div class="row">${nuevo?'':cartelGuion(g,v)}${g.crudo_en?`<button class="btn ghost sm" id="gCrudo">${I.video} Abrir crudo</button>`:''}</div></div>
     <div class="grid g2">
-      <div class="card"><label>Título</label><input id="gT" maxlength="160" value="${esc(g.titulo||'')}" placeholder="Ej: Reel 4 · Miedo al dentista">
-        <label>Gancho</label><textarea id="gG" rows="2" maxlength="500">${esc(g.gancho||'')}</textarea>
-        <label>Guion, separado en partes</label><textarea id="gX" rows="14" maxlength="12000">${esc(g.texto||'')}</textarea></div>
+      <div class="card"><label>Gancho</label><textarea id="gG" rows="2" maxlength="500">${esc(g.gancho||'')}</textarea>
+        <label>Título</label><input id="gT" maxlength="160" value="${esc(g.titulo||'')}" placeholder="Ej: R4 · ¿Hace cuánto que evitas ir al dentista?">
+        <p class="small" style="margin-top:6px">Se arma solo con el número y el gancho. Puedes cambiarlo.</p>
+        <label>Guion, separado en partes</label><textarea id="gX" rows="14" maxlength="12000">${esc(g.texto||'')}</textarea>
+        <label>Descripción del video</label><textarea id="gD" rows="7" maxlength="2200" placeholder="El texto que acompaña al video cuando se publica">${esc(g.descripcion||'')}</textarea>
+        <button type="button" class="btn ghost sm" id="gCop" style="margin-top:8px">Copiar descripción</button></div>
       <div class="card"><label>Cómo y dónde grabarlo</label><textarea id="gC" rows="5" maxlength="2000" placeholder="Ej: en el consultorio, de pie, celular en vertical">${esc(g.como_grabar||'')}</textarea>
         <label>Formato</label>${campoLista('gFo',FORMATOS,g.formato,'Otro',60)}
         <div class="two"><div><label>Red</label>${campoLista('gR',REDES_VIDEO,nuevo?'Todas':g.red,'Otra',40)}</div>
@@ -1451,16 +1461,22 @@ function editarGuion(c,g,v){
     </div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   $('#main .page').addEventListener('input',()=>{ sucio=true; });
+  // El título sigue al gancho mientras nadie lo cambie a mano
+  const T=$('#gT'), H=$('#gG'); let nR=numReel(g.titulo), sigue=nuevo||(nR>0&&g.titulo===tituloReel(nR,g.gancho));
+  const armar=()=>{ if(sigue && nR) T.value=tituloReel(nR,H.value); };
+  H.addEventListener('input',armar); T.addEventListener('input',()=>{ sigue=false; });
+  if(nuevo) siguienteReel(c.id).then(n=>{ nR=n; armar(); }).catch(e=>console.error(e));
+  $('#gCop').onclick=()=>{ const t=$('#gD').value.trim(); if(!t) return toast('Todavía no hay descripción'); navigator.clipboard.writeText(t).then(()=>toast('Descripción copiada'),()=>toast('No se pudo copiar')); };
   pintarFecha($('#main'), v||g); enlazarLista('gFo'); enlazarLista('gR');
   const guardar=async(estado,aviso,extra)=>{
     const fecha=leerFecha($('#main'));
-    const f={ titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, como_grabar:$('#gC').value.trim()||null, formato:leerLista('gFo','Otro'), red:leerLista('gR','Otra'), palabra:limpiaPalabra($('#gP').value), ...fecha, ...extra };
-    if(!f.titulo) return toast('Escribe un título');
+    const f={ titulo:$('#gT').value.trim(), gancho:$('#gG').value.trim()||null, texto:$('#gX').value.trim()||null, descripcion:$('#gD').value.trim()||null, como_grabar:$('#gC').value.trim()||null, formato:leerLista('gFo','Otro'), red:leerLista('gR','Otra'), palabra:limpiaPalabra($('#gP').value), ...fecha, ...extra };
+    if(!f.titulo || /^R\d+ ·$/.test(f.titulo)) return toast('Escribe el gancho o un título');
     if(f.palabra && f.palabra.length<2) return toast('La palabra necesita 2 letras o más');
     if(estado==='por_grabar' && !f.texto && !f.gancho) return toast('Escribe el guion antes de enviarlo');
     if(estado) f.estado=estado;
     const r = nuevo ? await sb.from('guiones').insert({ ...f, cliente_id:c.id }) : await sb.from('guiones').update(f).eq('id',g.id); if(r.error) return err(r.error);
-    if(v){ const r2=await sb.from('videos').update(fecha).eq('id',v.id); if(r2.error) return err(r2.error); }
+    if(v){ const r2=await sb.from('videos').update({ ...fecha, ...(mismoTitulo?{ titulo:f.titulo }:{}) }).eq('id',v.id); if(r2.error) return err(r2.error); }
     toast(aviso); vuelta(); };
   const cajaE=$('#gSubE'), pintarE=()=>{
     if(nuevo){ cajaE.innerHTML='<label>Video crudo</label><p class="small">Guarda el guion y después podrás subir aquí el video grabado.</p>'; return; }
@@ -1556,7 +1572,7 @@ function verGuion(g,v){
   anotar({ g:g.id });
   const sale=saleTxt(v||g), bloque=(t,x,gr)=>x?`<label>${t}</label><div class="guion ${gr?'gr':''}">${esc(x)}</div>`:'';
   pagina(`<div class="head"><div><div class="crumb"><a href="#" id="gVolver">Videos</a> ${I.right.replace('<svg','<svg width="12"')} Guion</div><h2 class="title">${esc(g.titulo)}</h2>${sale?`<div class="sub">${esc(sale)}</div>`:''}</div>${cartelGuion(g,v)}</div>
-    <div class="grid g2"><div class="card">${bloque('Gancho',g.gancho,1)}${bloque('Guion',g.texto)}</div>
+    <div class="grid g2"><div class="card">${bloque('Gancho',g.gancho,1)}${bloque('Guion',g.texto)}${bloque('Descripción del video',g.descripcion)}</div>
       <div class="card">${!v&&g.estado==='por_grabar'?bloque('Hay que grabarlo de nuevo',g.regrabar):''}${bloque('Formato',g.formato)}${bloque('Cómo y dónde grabarlo',g.como_grabar)}${bloque('Dónde se publica',redTxt(g.red))}<div id="gSub"></div></div></div>`);
   $('#gVolver').onclick=e=>{ e.preventDefault(); volver(); };
   const caja=$('#gSub');
@@ -2001,9 +2017,9 @@ function demoClient(modo){
       ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'Carrusel · Rutina de 20 minutos','carrusel','Instagram','libre',null],
       [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
-    videos:[{id:'v4',cliente_id:'c1',titulo:'Reel 0 · Primera visita',palabra:'VISITA',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()-5*864e5).toISOString(),publicado_en:new Date(Date.now()-5*864e5).toISOString(),created_at:'1'},{id:'v5',cliente_id:'c1',titulo:'Reel 6 · Limpieza',storage_path:'demo',estado:'aprobado',publicar_en:null,created_at:'2'},{id:'v6',cliente_id:'c1',titulo:'Reel 7 · Sensibilidad',storage_path:'demo',estado:'aprobado',publicar_en:semanaIni(Date.now()).toISOString(),solo_semana:true,created_at:'2'},{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
+    videos:[{id:'v4',cliente_id:'c1',titulo:'R0 · Primera visita',palabra:'VISITA',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()-5*864e5).toISOString(),publicado_en:new Date(Date.now()-5*864e5).toISOString(),created_at:'1'},{id:'v5',cliente_id:'c1',titulo:'R6 · Limpieza',storage_path:'demo',estado:'aprobado',publicar_en:null,created_at:'2'},{id:'v6',cliente_id:'c1',titulo:'R7 · Sensibilidad',storage_path:'demo',estado:'aprobado',publicar_en:semanaIni(Date.now()).toISOString(),solo_semana:true,created_at:'2'},{id:'v1',cliente_id:'c1',titulo:'R1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'R2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
     comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
-    guiones:[{id:'g0',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',texto:'PARTE 1\nLo que nadie te cuenta del blanqueamiento.',red:'Instagram',palabra:'BLANCO',estado:'grabado',video_id:'v1',created_at:'0'},{id:'g1',cliente_id:'c1',titulo:'Reel 3 · Miedo al dentista',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',formato:'Cara a cámara',red:'Todas',palabra:'CALMA',publicar_en:semanaIni(Date.now()+6*864e5).toISOString(),solo_semana:true,estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'Reel 4 · Cepillado',texto:'Tres errores al cepillarte.',formato:'Pantalla dividida',red:'TikTok',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g4',cliente_id:'c1',titulo:'Reel 8 · Encías',texto:'Por qué sangran las encías.',formato:'UGC',red:'Instagram',estado:'por_grabar',regrabar:'No se escucha bien el final. Grábalo en un lugar sin ruido.',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'Reel 5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
+    guiones:[{id:'g0',cliente_id:'c1',titulo:'R1 · Blanqueamiento',texto:'PARTE 1\nLo que nadie te cuenta del blanqueamiento.',red:'Instagram',palabra:'BLANCO',estado:'grabado',video_id:'v1',created_at:'0'},{id:'g1',cliente_id:'c1',titulo:'R3 · ¿Hace cuánto que evitas ir al dentista?',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',descripcion:'Si hace años que evitas ir al dentista, empieza por una visita sin tratamiento.\n\nComenta CALMA y te contamos cómo es.',formato:'Cara a cámara',red:'Todas',palabra:'CALMA',publicar_en:semanaIni(Date.now()+6*864e5).toISOString(),solo_semana:true,estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'R4 · Cepillado',texto:'Tres errores al cepillarte.',formato:'Pantalla dividida',red:'TikTok',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g4',cliente_id:'c1',titulo:'R8 · Encías',texto:'Por qué sangran las encías.',formato:'UGC',red:'Instagram',estado:'por_grabar',regrabar:'No se escucha bien el final. Grábalo en un lugar sin ruido.',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'R5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
     invitaciones:[{email:'cliente@demo',rol:'cliente',cliente_id:'c1'}],
     leads_ajustes:[{cliente_id:'c1',ticket:320}],
     conexiones:[{cliente_id:'c1',clave_web:'web_demo1234567890',clave_privada:'priv_demo1234567890',activa:true}],
