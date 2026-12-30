@@ -172,6 +172,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px;font-wei
 .add:hover{color:#fff;border-color:var(--a2);border-style:solid}
 .list .li{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
 .list .li:last-child{border-bottom:0}
+.list .li.cta{flex-wrap:wrap}.list .li.cta .tt{flex:1 1 150px}
 .list .li .tt{flex:1;min-width:0}
 .list .li .tt b{font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list .li .tt span{font-size:12px;color:var(--muted);font-weight:300}
@@ -344,8 +345,15 @@ tr:last-child td{border-bottom:0}
   #app{grid-template-columns:1fr}
   aside{position:sticky;top:0;z-index:30;height:auto;flex-direction:row;align-items:center;gap:4px;overflow-x:auto;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line)}
   .brand{padding:0 8px 0 0}.brand b{display:none}
-  .sec,.me{display:none}
-  .nav{width:auto;white-space:nowrap;flex:none}
+  .sec{display:none}
+  aside .me{margin:0!important;padding:0;border:0;position:sticky;right:-12px;background:var(--n);flex:none}
+  aside .me>div,aside .me .av{display:none}
+  .tres{grid-template-columns:1fr 1fr!important}.tres>:first-child{grid-column:1/-1}
+  aside .me button{width:44px;height:44px;display:grid;place-items:center}
+  /* letra de 16 px: con menos, el iPhone hace zoom al tocar un campo */
+  input,select,textarea,.ltab select{font-size:16px}
+  .btn.sm,.seg button,.cbot button,.add{min-height:40px}
+  .nav,.nav.cli{width:auto;white-space:nowrap;flex:none;min-height:44px}
   .demo-banner{top:auto;bottom:12px;right:12px}
   .hero h2{font-size:28px}
   h2.title{font-size:30px}
@@ -529,7 +537,9 @@ function modal(html, onMount){
   ov.addEventListener('mousedown', e=>{ if(e.target===ov) ov.remove(); });
   document.body.appendChild(ov); onMount?.(ov, ()=>ov.remove()); return ov;
 }
-function pagina(html){
+// En el celular el menú se desliza de costado: que siempre se vea dónde estás
+function verActivo(){ const s=$('#side'), a=s?.querySelector('.nav.on'); if(a && innerWidth<=900) s.scrollLeft=a.offsetLeft-(s.clientWidth-a.offsetWidth)/2; }
+function pagina(html){ verActivo();
   const inicio = !RUTA || ['inicio','c_inicio'].includes(RUTA.v);
   $('#main').innerHTML=`<div class="page">${inicio?'':`<button class="btn ghost" id="volver">${I.left} Volver</button>`}${html}</div>`; window.scrollTo({top:0});
   $('#volver')?.addEventListener('click', volver);
@@ -771,6 +781,7 @@ function menuEquipo(){
   $('#side').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{ st.cliente=null; ir(b.dataset.v); });
   $('#side').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>abrirCliente(b.dataset.c));
   $('#navNuevo')?.addEventListener('click', ()=>editarCliente({}));
+  verActivo();
 }
 function abrirCliente(id, tab='videos'){ st.cliente=id; st.tabCliente=tab; ir('clientes'); }
 async function ir(v){
@@ -1595,7 +1606,7 @@ async function tabAcceso(c){
     <div class="grid g2">
       <div class="card">
         <h3 class="blk">${I.key} Accesos de ${esc(c.nombre)}</h3>
-        <div class="list" style="margin:8px 0 6px">${(usu||[]).map(p=>`<div class="li"><div class="cl-av" style="width:34px;height:34px;font-size:13px">${ini(p)}</div>
+        <div class="list" style="margin:8px 0 6px">${(usu||[]).map(p=>`<div class="li cta"><div class="cl-av" style="width:34px;height:34px;font-size:13px">${ini(p)}</div>
             <div class="tt"><b>${esc(p.nombre)}</b><span>Entra con el nombre “${esc(p.nombre)}”</span></div>
             <button class="btn ghost sm" data-clave="${p.id}">${I.key.replace('<svg','<svg width="13"')} Nueva clave</button>
             <button class="btn danger sm" data-del="${p.id}">Quitar</button></div>`).join('') || '<div class="small" style="padding:8px 0">Nadie tiene acceso todavía.</div>'}</div>
@@ -1685,7 +1696,7 @@ async function vNivel(){
 async function vEquipo(){
   const { data:todos } = await sb.from('perfiles').select('*').order('created_at');
   const T=todos||[];
-  const fila = p => `<div class="li"><div class="me" style="padding:0;border:0;background:none;margin:0"><div class="av">${ini(p)}</div></div>
+  const fila = p => `<div class="li cta"><div class="me" style="padding:0;border:0;background:none;margin:0"><div class="av">${ini(p)}</div></div>
     <div class="tt"><b>${esc(p.nombre)}${p.id===st.user.id?' <span class="small">· tú</span>':''}</b><span>${p.rol==='cliente'?'Cliente de '+esc(st.clientes.find(c=>c.id===p.cliente_id)?.nombre||'—'):ROLES[p.rol]}</span></div>
     ${p.id===st.user.id?`<button class="btn ghost sm" id="miClave">${I.key.replace('<svg','<svg width="13"')} Mi clave</button>`
       :`<button class="btn ghost sm" data-clave="${p.id}">${I.key.replace('<svg','<svg width="13"')} Nueva clave</button><button class="btn danger sm" data-del="${p.id}">Quitar</button>`}</div>`;
@@ -1878,7 +1889,7 @@ function editarLead(c, l, V, recargar, ticket=null){
     <select id="lV"><option value="">${V.length?'Ninguno de los videos del CRM':'—'}</option>${V.map(v=>`<option value="${v.id}" ${l.video_id===v.id?'selected':''}>${esc(v.titulo)}</option>`).join('')}</select>
     <input id="lT" style="margin-top:8px" value="${esc(l.contenido||'')}" placeholder="O escríbelo: link del post, “historia con encuesta”, “referido”…">
     ${campos.map((x,i)=>`<label>${esc(x)}</label><input id="lX${i}" value="${esc(l.extra?.[x]||'')}">`).join('')}
-    <div class="grid" style="gap:0 14px;grid-template-columns:1fr 1fr 1fr">
+    <div class="grid tres" style="gap:0 14px;grid-template-columns:1fr 1fr 1fr">
       <div><label>Estado</label><select id="lE">${Object.entries(P.etapas).map(([k,t])=>`<option value="${k}" ${etapa===k?'selected':''}>${t}</option>`).join('')}</select></div>
       <div><label>Seguimientos hechos</label><select id="lS">${[0,1,2,3,4,5,6].map(n=>`<option ${Number(l.seguimientos||0)===n?'selected':''}>${n}</option>`).join('')}</select></div>
       <div><label>Monto de la venta</label><input id="lM" type="number" min="0" step="1" value="${l.monto??''}" placeholder="${ticket!=null?'Ticket: '+ticket:'Solo si compró'}"></div>
