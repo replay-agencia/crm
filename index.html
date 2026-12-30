@@ -860,8 +860,8 @@ async function vInicio(){
     leerGuiones(), sb.from('videos').select('*').eq('estado','aprobado'),
   ]);
   const T=tareas||[], V=vids||[];
-  const porEditar=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id), salen=(aprob||[]).filter(v=>v.publicar_en && !v.publicado_en).sort((a,b)=>a.publicar_en>b.publicar_en?1:-1);
-  const filaV=(o,txt,mal)=>`<div class="li" style="cursor:pointer" data-irv="${o.cliente_id}"><div class="tt"><b>${esc(o.titulo)}</b><span>${esc(st.clientes.find(c=>c.id===o.cliente_id)?.nombre||'')}</span></div><span class="small" style="color:#fff">${mal?'<b>Atrasado</b> · ':''}${esc(txt)}</span></div>`;
+  const porEditar=(G||[]).filter(g=>g.estado==='grabado' && !g.video_id), salen=(aprob||[]).filter(v=>!v.publicado_en).sort((a,b)=>(a.publicar_en||'').localeCompare(b.publicar_en||''));
+  const filaV=(o,txt,mal,abre)=>`<div class="li" style="cursor:pointer" ${abre?`data-vid="${o.id}"`:`data-irv="${o.cliente_id}"`}><div class="tt"><b>${esc(o.titulo)}</b><span>${esc(st.clientes.find(c=>c.id===o.cliente_id)?.nombre||'')}</span></div><span class="small" style="color:#fff">${mal?'<b>Atrasado</b> · ':''}${esc(txt)}</span></div>`;
   const semana = T.filter(t=>t.semana===semHoy);
   const mias = semana.filter(t=>t.asignado===st.user.id && t.estado!=='hecho');
   const libres = T.filter(t=>t.estado==='libre' && t.semana<=semHoy+1);
@@ -887,7 +887,7 @@ async function vInicio(){
         :`<div class="card kpi ok click" data-go="calendario"><div class="ic">${I.check}</div><div class="v">${T.filter(t=>t.asignado===st.user.id&&t.estado==='hecho').length}</div><div class="l">Tareas que has terminado este mes</div></div>`}
     </div>
     ${porEditar.length||salen.length?`<div class="grid g2" style="margin-bottom:18px"><div class="card"><div class="blkhead"><h3 class="blk">${I.edit} Por editar</h3></div><div class="list">${porEditar.map(g=>filaV(g,'llegó '+fechaHora(g.crudo_en))).join('')||'<div class="small" style="padding:10px 0">Nada por editar</div>'}</div></div>
-      <div class="card"><div class="blkhead"><h3 class="blk">${I.cal} Aprobados, para publicar</h3></div><div class="list">${salen.map(v=>filaV(v,fechaHora(v.publicar_en),new Date(v.publicar_en)<new Date())).join('')||'<div class="small" style="padding:10px 0">Nada programado</div>'}</div></div></div>`:''}
+      <div class="card"><div class="blkhead"><h3 class="blk">${I.cal} Programados</h3></div><div class="list">${salen.map(v=>filaV(v,v.publicar_en?fechaHora(v.publicar_en):'Falta la fecha',v.publicar_en&&new Date(v.publicar_en)<new Date(),true)).join('')||'<div class="small" style="padding:10px 0">Nada programado</div>'}</div></div></div>`:''}
     <div class="grid g2" style="margin-bottom:18px">
       <div class="card">
         <div class="blkhead"><h3 class="blk">${I.list} Mi semana</h3><span class="small">Semana ${semHoy}</span></div>
@@ -915,7 +915,7 @@ async function vInicio(){
   $('#kV').onclick=()=>{ if(vCambios[0]) abrirCliente(vCambios[0].cliente_id,'videos'); else toast('No hay videos con cambios'); };
   $('#main').querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>cambiarEstado(T.find(t=>t.id===b.dataset.done),'hecho',()=>ir('inicio')));
   $('#main').querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>cambiarEstado(T.find(t=>t.id===b.dataset.take),'en_proceso',()=>ir('inicio')));
-  $('#main').querySelectorAll('[data-vid]').forEach(el=>el.onclick=()=>{ st.cliente=V.find(v=>v.id===el.dataset.vid).cliente_id; st.vista='clientes'; menuEquipo(); abrirRevision(V.find(v=>v.id===el.dataset.vid)); });
+  $('#main').querySelectorAll('[data-vid]').forEach(el=>el.onclick=()=>{ const v=[...V,...salen].find(v=>v.id===el.dataset.vid); st.cliente=v.cliente_id; st.vista='clientes'; menuEquipo(); abrirRevision(v); });
   enlazarClientes();
 }
 function tarjetasClientes(T, V){
@@ -1141,7 +1141,7 @@ function listaVideos(vids){
       ${v.palabra?`<div class="small" style="margin-top:4px">Palabra: <b style="color:var(--txt)">${esc(v.palabra)}</b></div>`:''}
       ${saleTxt(v)?`<div class="small" style="margin-top:4px">${esc(saleTxt(v))}</div>`:''}
       <div class="row" style="margin-top:10px;justify-content:space-between">
-        <span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>
+        <span class="vstate ${v.estado}">${estadoVideo(v)}</span>
         <span class="small">${pend?`${pend} cambio(s) pendiente(s)`:new Date(v.created_at).toLocaleDateString('es-ES')}</span>
       </div></div>`;}).join('') || '<div class="empty">Todavía no hay videos</div>';
 }
@@ -1208,7 +1208,7 @@ async function abrirRevision(v){
       <div class="row">
         ${equipo
           ? `<select id="rEst" style="width:auto">${Object.entries(VESTADOS).map(([k,t])=>`<option value="${k}" ${k===v.estado?'selected':''}>${t}</option>`).join('')}</select><button class="btn ghost sm" id="rRen">${I.edit.replace('<svg','<svg width="13"')} Renombrar</button><button class="btn ghost sm" id="rPal">${v.palabra?`Palabra: ${esc(v.palabra)}`:'Poner palabra'}</button><button class="btn ghost sm" id="rFec">${v.publicar_en?'Sale '+fechaHora(v.publicar_en):'Poner fecha'}</button><button class="btn ghost sm ${v.estado==='aprobado'?'':'hide'}" id="rPub">${v.publicado_en?'Quitar publicado':'Marcar publicado'}</button><button class="btn danger sm" id="rDel">Borrar video</button>`
-          : `${saleTxt(v)?`<span class="small">${esc(saleTxt(v))}</span>`:''}<span class="vstate ${v.estado}" id="rEstTxt">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar video</button>`:''}`}
+          : `${saleTxt(v)?`<span class="small">${esc(saleTxt(v))}</span>`:''}<span class="vstate ${v.estado}" id="rEstTxt">${estadoVideo(v)}</span>${v.estado!=='aprobado'?`<button class="btn" id="rAprobar">${I.check} Aprobar video</button>`:''}`}
       </div>
     </div>
     <div class="review">
@@ -1280,8 +1280,10 @@ const paraCampo = d => { if(!d) return ''; const x=new Date(d); return new Date(
 const deCampo = v => v ? new Date(v).toISOString() : null;
 const limpiaPalabra = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'')||null;
 const faltaBase = e => ['42P01','42703','PGRST204','PGRST205'].includes(e?.code);
+// Aprobado y con fecha = programado
+const estadoVideo = v => v.publicado_en ? 'Publicado' : v.estado==='aprobado' && v.publicar_en ? 'Programado' : VESTADOS[v.estado];
 const saleTxt = v => v.publicado_en ? 'Publicado '+fechaHora(v.publicado_en) : v.publicar_en ? 'Sale '+fechaHora(v.publicar_en) : '';
-const cartelGuion = (g,v) => v ? `<span class="vstate ${v.estado}">${v.publicado_en?'Publicado':VESTADOS[v.estado]}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${!st.esEquipo&&g.estado==='grabado'?'En edición':GESTADOS[g.estado]}</span>`;
+const cartelGuion = (g,v) => v ? `<span class="vstate ${v.estado}">${estadoVideo(v)}</span>` : `<span class="vstate ${g.estado==='por_grabar'?'cambios':g.estado==='grabado'?'aprobado':'en_revision'}">${!st.esEquipo&&g.estado==='grabado'?'En edición':GESTADOS[g.estado]}</span>`;
 
 async function leerGuiones(cliente_id){
   let q=sb.from('guiones').select('*').order('created_at',{ascending:false}); if(cliente_id) q=q.eq('cliente_id',cliente_id);
@@ -1839,7 +1841,7 @@ function demoClient(modo){
       ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'4 reels de entrenamientos','reel','Instagram','libre',null],
       [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,s,'Secuencia “detrás de cámaras”','secuencia','Instagram','libre',null],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],[null,Math.min(5,s+1),'Historia encuesta','historia','Instagram','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i),...(t==='Secuencia de historias promo'?{descripcion:'HISTORIA 1\nFoto del consultorio. Texto: ¿Hace cuánto que no te revisas?\n\nHISTORIA 2\nEncuesta: Menos de un año / Más de un año\n\nHISTORIA 3\nTexto: Escríbeme REVISIÓN y te cuento cómo es la primera visita.'}:{})})),
-    videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',created_at:new Date().toISOString()}],
+    videos:[{id:'v1',cliente_id:'c1',titulo:'Reel 1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'Reel 2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
     comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
     guiones:[{id:'g1',cliente_id:'c1',titulo:'Reel 3 · Miedo al dentista',gancho:'¿Hace cuánto que evitas ir al dentista?',texto:'PARTE 1\nNo eres la única persona a la que le pasa.\n\nPARTE 2\nLa primera visita es solo para mirar y conversar.',como_grabar:'En el consultorio, de pie, con el celular en vertical.',red:'Instagram',palabra:'CALMA',publicar_en:new Date(Date.now()+6*864e5).toISOString(),estado:'por_grabar',created_at:'3'},{id:'g2',cliente_id:'c1',titulo:'Reel 4 · Cepillado',texto:'Tres errores al cepillarte.',estado:'grabado',crudo_path:'demo',crudo_en:new Date().toISOString(),created_at:'2'},{id:'g3',cliente_id:'c1',titulo:'Reel 5 · Implantes',texto:'',estado:'borrador',created_at:'1'}],
     invitaciones:[{email:'cliente@demo',rol:'cliente',cliente_id:'c1'}],
