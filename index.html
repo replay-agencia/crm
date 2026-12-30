@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Seguridad (Marcos, 23/12): el navegador solo carga y manda datos a los sitios de esta lista. Si se suma un servicio externo, agregarlo aquí o no carga. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src https://mrjaptawbqmtjubreclr.supabase.co; connect-src 'self' https://mrjaptawbqmtjubreclr.supabase.co; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src blob: https://mrjaptawbqmtjubreclr.supabase.co; connect-src 'self' https://mrjaptawbqmtjubreclr.supabase.co; frame-src 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>Replay · CRM</title>
@@ -337,6 +337,7 @@ tr:last-child td{border-bottom:0}
 .progress{height:5px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:10px}
 .progress i{display:block;height:100%;background:var(--a);width:0;transition:width .2s}
 .demo-banner{position:fixed;top:12px;right:16px;z-index:40;font-size:12px;background:#fff;color:var(--n);padding:7px 12px}
+.demo-banner .aqui{background:var(--a);color:#fff;padding:2px 7px;margin-left:6px}
 .demo-banner a{color:var(--a);text-decoration:underline;margin-left:6px}
 
 @media (max-width:900px){
@@ -424,6 +425,13 @@ if(window.top !== window.self){ document.documentElement.innerHTML=''; throw new
 const SUPABASE_URL = 'https://mrjaptawbqmtjubreclr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_muOzNAxN_e-IGiAj1LcQPw_eqeKfVOX';
 const DEMO = new URLSearchParams(location.search).get('demo');
+/* Prueba desde cero (?demo=prueba y ?demo=prueba-cliente): empieza vacía y guarda todo solo en este navegador, sin tocar la base real.
+   Los datos van en localStorage y los videos en IndexedDB. Las dos vistas comparten lo mismo. */
+const PRUEBA = !!DEMO?.startsWith('prueba'), CLAVE_PRUEBA='replay-prueba';
+const archivoPrueba = (modo, clave, valor) => new Promise((ok,ko)=>{ const a=indexedDB.open(CLAVE_PRUEBA,1);
+  a.onupgradeneeded=()=>a.result.createObjectStore('archivos'); a.onerror=()=>ko(a.error);
+  a.onsuccess=()=>{ const db=a.result, t=db.transaction('archivos',modo==='get'?'readonly':'readwrite'), r=t.objectStore('archivos')[modo](...(modo==='put'?[valor,clave]:clave===undefined?[]:[clave]));
+    t.oncomplete=()=>{ db.close(); ok(r.result); }; t.onabort=t.onerror=()=>{ db.close(); ko(t.error||new Error('No se pudo guardar el archivo')); }; }; });
 
 /* Caché de lecturas (velocidad): lo que ya se pidió hace menos de 60 s se muestra al instante.
    Cualquier cambio (crear, editar, borrar) vacía la caché, y también al volver a la pestaña. */
@@ -656,7 +664,10 @@ function enlazarCopia(){
 
 /* ================= arranque ================= */
 async function arrancar(){
-  if(DEMO){ sb = demoClient(DEMO); document.body.insertAdjacentHTML('beforeend', `<div class="demo-banner">Modo demo · datos de ejemplo<a href="${location.pathname}">salir</a></div>`); }
+  if(DEMO){ sb = demoClient(PRUEBA ? (DEMO==='prueba-cliente'?'cliente':'equipo') : DEMO);
+    document.body.insertAdjacentHTML('beforeend', PRUEBA ? `<div class="demo-banner"><b>Prueba</b> Ves como: ${[['prueba','Replay'],['prueba-cliente','Cliente']].map(([k,t])=>k===DEMO?`<b class="aqui">${t}</b>`:`<a href="?demo=${k}">${t}</a>`).join('')}<a href="#" id="pCero">Empezar de cero</a></div>`
+      : `<div class="demo-banner">Modo demo · datos de ejemplo<a href="${location.pathname}">salir</a></div>`);
+    $('#pCero')?.addEventListener('click', async e=>{ e.preventDefault(); if(!confirm('¿Borrar todo lo de esta prueba y empezar de cero?')) return; localStorage.removeItem(CLAVE_PRUEBA); await archivoPrueba('clear').catch(()=>{}); sucio=false; location.href='?demo=prueba'; }); }
   const { data:{ session } } = await sb.auth.getSession();
   if(!session){
     $('#login').classList.remove('hide');
@@ -1277,6 +1288,7 @@ async function subirCorregido(v, file, zona, listo){
   finally{ removeEventListener('beforeunload',aviso); }
 }
 async function subirConProgreso(path, file, onP){
+  if(PRUEBA) await archivoPrueba('put',path,file);
   if(DEMO) return onP(100);
   const { data:{ session } } = await sb.auth.getSession();
   return new Promise((ok, ko)=>{
@@ -1483,14 +1495,15 @@ function editarGuion(c,g,v){
 }
 // Borra todo lo que el cliente subió para un guion (también las tomas que reemplazó)
 async function borrarCrudos(g){
+  if(PRUEBA && g.crudo_path) await archivoPrueba('delete',g.crudo_path);
   if(DEMO) return; const dir=g.cliente_id+'/'+g.id, { data, error }=await sb.storage.from('crudos').list(dir,{ limit:1000 }); if(error) throw error;
   if(data?.length){ const r=await sb.storage.from('crudos').remove(data.map(f=>dir+'/'+f.name)); if(r.error) throw r.error; }
 }
 async function abrirCrudo(g){
   let url=g.crudo_link;
-  if(g.crudo_path){ if(DEMO) return toast('En la demo no hay archivo para descargar'); const { data, error }=await sb.storage.from('crudos').createSignedUrl(g.crudo_path,3600*6,{ download:true }); if(error) return err(error); url=data.signedUrl; }
-  if(!/^https:\/\//i.test(url||'')) return toast('No hay video crudo');
-  const a=document.createElement('a'); a.href=url; a.rel='noopener noreferrer'; if(!g.crudo_path) a.target='_blank'; a.click();
+  if(g.crudo_path){ if(DEMO && !PRUEBA) return toast('En la demo no hay archivo para descargar'); const { data, error }=await sb.storage.from('crudos').createSignedUrl(g.crudo_path,3600*6,{ download:true }); if(error) return err(error); url=data.signedUrl; }
+  if(!/^(https:\/\/|blob:)/i.test(url||'')) return toast('No hay video crudo');
+  const a=document.createElement('a'); a.href=url; if(url.startsWith('blob:')) a.download=g.crudo_path.split('/').pop(); a.rel='noopener noreferrer'; if(!g.crudo_path) a.target='_blank'; a.click();
 }
 // Subida por partes de 6 MB: si se corta internet, sigue desde donde quedó
 async function subirPorPartes(bucket, path, file, onP){
@@ -1526,7 +1539,7 @@ async function subirCrudo(g, f, caja, { listo, fallo, grande }){
   caja.innerHTML=`<label>Subiendo el video</label><p class="small">${mb.toFixed(1)} MB. No cierres esta pantalla. <b id="gPct" style="color:#fff">0%</b></p><div class="progress"><i id="gBar"></i></div>`;
   const aviso=ev=>{ ev.preventDefault(); ev.returnValue=''; }; addEventListener('beforeunload',aviso);
   let luz; try{ luz=await navigator.wakeLock?.request('screen'); }catch(_){}
-  try{ if(!DEMO) await subirPorPartes('crudos',path,f,p=>{ const b=$('#gBar'); if(b){ b.style.width=p+'%'; $('#gPct').textContent=p+'%'; } }); await listo(path); }
+  try{ if(PRUEBA) await archivoPrueba('put',path,f); if(!DEMO) await subirPorPartes('crudos',path,f,p=>{ const b=$('#gBar'); if(b){ b.style.width=p+'%'; $('#gPct').textContent=p+'%'; } }); await listo(path); }
   catch(x){ console.error(x); toast(x.status===413?'El video pesa demasiado. Envíalo con un link.':'No se pudo subir. Revisa tu conexión e inténtalo otra vez.'); fallo(); }
   finally{ removeEventListener('beforeunload',aviso); luz?.release?.(); }
 }
@@ -1996,8 +2009,14 @@ function demoClient(modo){
     conexiones:[{cliente_id:'c1',clave_web:'web_demo1234567890',clave_privada:'priv_demo1234567890',activa:true}],
     agencia_metricas:[{mes:m,facturacion:4200,clientes_activos:3,seguidores:1850,leads:14,notas:''},{mes:pm,facturacion:2600,clientes_activos:2,seguidores:1200,leads:9,notas:''}],
   };
+  if(PRUEBA){ const L=[1,2,3].map(n=>DB.perfiles[n-1]); Object.keys(DB).forEach(k=>DB[k]=[]);
+    DB.perfiles=[...L,{id:'k1',usuario:'cliente',nombre:'Cliente de prueba',rol:'cliente',cliente_id:'c1',created_at:'4'}];
+    DB.clientes=[{id:'c1',nombre:'Cliente de prueba',descripcion:'',activo:true,created_at:'1',plantilla_leads:'llamada',campos_leads:[]}]; }
+  // En la prueba se relee antes de cada consulta: así las dos vistas pueden estar abiertas a la vez
+  const leerPrueba=()=>{ if(PRUEBA) try{ const g=JSON.parse(localStorage.getItem(CLAVE_PRUEBA)||'null'); if(g) Object.assign(DB,g); }catch{} };
+  const guardarPrueba=()=>{ if(PRUEBA) localStorage.setItem(CLAVE_PRUEBA, JSON.stringify(DB)); };
   const pk = t => t==='invitaciones'?'email':t==='agencia_metricas'?'mes':t==='leads_ajustes'?'cliente_id':'id';
-  const user = modo==='cliente' ? {id:'k1'} : modo==='trabajador' ? {id:'u3'} : {id:'u1'};
+  const user = modo==='cliente' ? {id:'k1'} : modo==='trabajador' ? {id:'u3'} : {id:PRUEBA?'u2':'u1'};
   const visible = (t, rows) => {
     if(['leads','leads_ajustes'].includes(t) && modo==='trabajador') return [];
     if(modo!=='cliente') return rows;
@@ -2016,7 +2035,8 @@ function demoClient(modo){
       limit(){ return b; }, range(){ return b; }, maybeSingle(){ single=true; return b; }, single(){ single=true; return b; }, ilike(k,v){ filters.push(r=>String(r[k]).toLowerCase()===String(v).toLowerCase()); return b; },
       insert(p){ op='insert'; payload=p; return b; }, update(p){ op='update'; payload=p; return b; },
       upsert(p){ op='upsert'; payload=p; return b; }, delete(){ op='delete'; return b; },
-      then(res){
+      then(ok){
+        leerPrueba(); const res=r=>{ if(op!=='select') guardarPrueba(); ok(r); };
         const T=DB[t]; if(!T) return res({ data:null, error:{ code:'PGRST205', message:'Tabla sin crear' } });
         let rows=visible(t,T).filter(r=>filters.every(f=>f(r)));
         if(op==='insert'){ const nuevos=[].concat(payload).map(p=>({id:id(),created_at:new Date().toISOString(),...(t==='clientes'?{activo:true}:t==='videos'?{estado:'en_revision'}:t==='guiones'?{estado:'borrador'}:t==='conexiones'?{activa:true,clave_web:'web_demo'+id(),clave_privada:'priv_demo'+id()}:{}),...p})); T.push(...nuevos); return res({data: single?nuevos[0]:nuevos, error:null}); }
@@ -2034,13 +2054,15 @@ function demoClient(modo){
     auth:{ getSession:async()=>({data:{session:{user,access_token:''}}}), signOut:async()=>{} },
     from,
     rpc:async(fn,a)=>{
+      leerPrueba();
       if(fn==='progreso_cliente') return {data:DB.tareas.filter(t=>t.cliente_id==='c1'&&t.mes===a.p_mes).map(({asignado,...r})=>r),error:null};
       if(fn==='entregar_crudo'){ const g=DB.guiones.find(x=>x.id===a.p_guion); Object.assign(g,{estado:'grabado',crudo_path:a.p_path||null,crudo_link:a.p_link||null,regrabar:null,crudo_en:new Date().toISOString()}); }
       if(fn==='marcar_video'){ const v=DB.videos.find(x=>x.id===a.p_video); if(v) v.estado=a.p_estado; }
+      if(fn!=='progreso_cliente') guardarPrueba();
       return {data:null,error:null};
     },
     functions:{ invoke:async()=>({data:{setup:false},error:null}) },
-    storage:{ from:()=>({ createSignedUrl:async()=>({data:{signedUrl:''},error:null}), remove:async()=>({}) }) },
+    storage:{ from:()=>({ createSignedUrl:async p=>{ const f=PRUEBA && await archivoPrueba('get',p).catch(()=>null); return {data:{signedUrl:f?URL.createObjectURL(f):''},error:null}; }, remove:async L=>{ if(PRUEBA) for(const p of L) await archivoPrueba('delete',p); return {}; } }) },
   };
 }
 
