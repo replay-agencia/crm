@@ -505,7 +505,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const PUBLICADOS = {reel:'Reels publicados',historia:'Historias publicadas',secuencia:'Secuencias de historias publicadas',publicacion:'Publicaciones publicadas',carrusel:'Carruseles publicados',anuncio:'Anuncios publicados',estrategia:'Estrategias hechas',otra:'Otras hechas'};
 const TIPOS = {reel:'Reel',historia:'Historia',secuencia:'Secuencia de historias',publicacion:'Publicación',carrusel:'Carrusel',anuncio:'Anuncio',estrategia:'Estrategia',otra:'Otra'};
-const REDES = ['Instagram','TikTok','YouTube','LinkedIn','Facebook','X','Web','Otra'];
+const REDES = ['Instagram','TikTok','YouTube','LinkedIn','Facebook','X','Web','Otra'];   // para los clientes
+const REDES_REPLAY = ['Instagram','YouTube','TikTok'];   // donde publica Replay (Marcos, 30/12: LinkedIn no)
+const redesDe = t => { const R=t.ambito==='agencia'?REDES_REPLAY:REDES; return t.red_social && !R.includes(t.red_social) ? [t.red_social,...R] : R; };
 const ESTADOS = {libre:'Libre',en_proceso:'En proceso',hecho:'Hecho'};
 const VESTADOS = {en_revision:'Para revisar',cambios:'Con cambios',aprobado:'Aprobado'};
 const NIVELES = [{n:1,nombre:'Arranque',min:0},{n:2,nombre:'Tracción',min:3000},{n:3,nombre:'Crecimiento',min:10000},{n:4,nombre:'Escala',min:30000},{n:5,nombre:'Élite',min:100000}];
@@ -822,14 +824,14 @@ function tareaHTML(t){
 function enlazarTareas(lista, recargar){
   $('#main').querySelectorAll('.task[data-id]').forEach(el=>el.onclick=e=>{ if(!e.target.closest('[data-ok]')) editarTarea(lista.find(t=>t.id===el.dataset.id), recargar); });
   $('#main').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ const t=lista.find(x=>x.id===b.dataset.ok); cambiarEstado(t, t.estado==='hecho'?'libre':'hecho', recargar); });
-  $('#main').querySelectorAll('.add[data-semana]').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:'carrusel', red_social:'Instagram' }, recargar));
+  $('#main').querySelectorAll('.add[data-semana]').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:el.dataset.ambito==='agencia'?'reel':'carrusel', red_social:'Instagram' }, recargar));
 }
 function editarTarea(t, recargar){
   const nueva = !t.id;
   const opsEq = `<option value="">Nadie todavía</option>` + st.equipo.map(p=>`<option value="${p.id}" ${p.id===t.asignado?'selected':''}>${esc(p.nombre||p.email)}</option>`).join('');
   const mesT = t.mes ? new Date(t.mes+'T00:00') : st.mes;
   // Historias: no van en el CRM (Marcos, 30/12). Reels de clientes: van en su tablero de Videos. Lo ya cargado se puede seguir editando.
-  const tipos = ['carrusel','publicacion',...(t.ambito==='agencia'?['reel']:[]),'anuncio','estrategia','otra']; if(t.tipo && !tipos.includes(t.tipo)) tipos.unshift(t.tipo);
+  const tipos = [...(t.ambito==='agencia'?['reel']:[]),'carrusel','publicacion','otra']; if(t.tipo && !tipos.includes(t.tipo)) tipos.push(t.tipo);   // sin anuncio ni estrategia: no se publican (Marcos, 30/12)
   modal(`
     <h3>${nueva?'Añadir al calendario':'Editar'}</h3>
     <p class="small">${t.ambito==='agencia'?'Nuestra agencia':esc(st.clientes.find(c=>c.id===t.cliente_id)?.nombre||'')} · ${mesTxt(mesT)}</p>
@@ -837,7 +839,7 @@ function editarTarea(t, recargar){
     <label id="fLt"></label><input id="fT" value="${esc(t.titulo||'')}">
     <div class="two">
       <div><label>Semana</label><select id="fS">${[1,2,3,4,5].map(s=>`<option value="${s}" ${s===t.semana?'selected':''}>Semana ${s} · días ${semanaRango(mesT,s)}</option>`).join('')}</select></div>
-      <div><label>Red social</label><select id="fR"><option value="">Sin elegir</option>${REDES.map(r=>`<option ${r===t.red_social?'selected':''}>${r}</option>`).join('')}</select></div>
+      <div><label>Red social</label><select id="fR"><option value="">Sin elegir</option>${redesDe(t).map(r=>`<option ${r===t.red_social?'selected':''}>${r}</option>`).join('')}</select></div>
       <div class="deTarea"><label>Estado</label><select id="fE">${Object.entries(ESTADOS).map(([k,v])=>`<option value="${k}" ${k===t.estado?'selected':''}>${v}</option>`).join('')}</select></div>
       <div class="deTarea"><label>Quién lo hace</label><select id="fA">${opsEq}</select></div>
     </div>
@@ -1645,7 +1647,7 @@ async function vContenido(){
   const porTipo = ['reel','carrusel','publicacion'].map(k=>({k, n:T.filter(t=>t.tipo===k).length, h:T.filter(t=>t.tipo===k&&t.estado==='hecho').length}));
   pagina(`
     <div class="head"><div><div class="crumb">Nuestra agencia · solo equipo</div><h2 class="title">Contenido de redes</h2><div class="sub">Qué subimos a los perfiles de Replay, por semana. Las historias se programan aparte.</div></div>
-      <div class="seg" id="redes"><button data-r="" class="${!st.filtroRed?'on':''}">Todas</button>${['Instagram','TikTok','YouTube','LinkedIn'].map(r=>`<button data-r="${r}" class="${st.filtroRed===r?'on':''}">${r}</button>`).join('')}</div></div>
+      <div class="seg" id="redes"><button data-r="" class="${!st.filtroRed?'on':''}">Todas</button>${REDES_REPLAY.map(r=>`<button data-r="${r}" class="${st.filtroRed===r?'on':''}">${r}</button>`).join('')}</div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:18px">
       ${porTipo.map(x=>`<div class="card kpi"><div class="v">${x.h}<small>/${x.n}</small></div><div class="l">${PUBLICADOS[x.k]||TIPOS[x.k]+' publicado'}</div><div class="bar"><i style="width:${pct(x.h,x.n)}%"></i></div></div>`).join('')}
     </div>
@@ -2023,10 +2025,10 @@ function demoClient(modo){
       ['c3',4,'Julia Sosa','+54 9 11 5555 0144','WhatsApp',null,null,'info_enviada',2,null,''],
     ].map(([c,d,n,ct,red,v,cont,e,s,mo,tr],i)=>({id:'l'+i,cliente_id:c,fecha:dia(d),nombre:n,contacto:ct,red,video_id:v,contenido:cont,etapa:e,seguimientos:s,monto:mo,extra:tr?{Tratamiento:tr}:{},origen:v?'automatico':'manual',notas:null,created_at:String(i)})),
     tareas:[
-      ['c1',s,'Carrusel · 3 mitos del blanqueamiento','carrusel','Instagram','libre',null],['c1',s,'Guion anuncio de Navidad','anuncio',null,'libre',null],['c1',Math.max(1,s-1),'Grabación mensual','estrategia',null,'hecho','u2'],['c1',Math.max(1,s-1),'Carrusel · Cómo es la primera visita','carrusel','Instagram','hecho','u2'],
-      ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Mejorar el perfil','estrategia','Instagram','en_proceso','u1'],['c2',Math.min(5,s+1),'Email de bienvenida','estrategia',null,'libre',null],
-      ['c3',Math.max(1,s-1),'Auditoría del perfil','estrategia','Instagram','hecho','u1'],['c3',s,'Carrusel · Rutina de 20 minutos','carrusel','Instagram','libre',null],
-      [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','LinkedIn','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],
+      ['c1',s,'Carrusel · 3 mitos del blanqueamiento','carrusel','Instagram','libre',null],['c1',s,'Publicación · Horario de fiestas','publicacion','Instagram','libre',null],['c1',Math.max(1,s-1),'Publicación · Conoce al equipo','publicacion','Instagram','hecho','u2'],['c1',Math.max(1,s-1),'Carrusel · Cómo es la primera visita','carrusel','Instagram','hecho','u2'],
+      ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Mejorar el perfil','otra','Instagram','en_proceso','u1'],['c2',Math.min(5,s+1),'Email de bienvenida','otra',null,'libre',null],
+      ['c3',Math.max(1,s-1),'Auditoría del perfil','otra','Instagram','hecho','u1'],['c3',s,'Carrusel · Rutina de 20 minutos','carrusel','Instagram','libre',null],
+      [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','Instagram','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
     videos:[{id:'v4',cliente_id:'c1',titulo:'R0 · Primera visita',palabra:'VISITA',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()-5*864e5).toISOString(),publicado_en:new Date(Date.now()-5*864e5).toISOString(),created_at:'1'},{id:'v5',cliente_id:'c1',titulo:'R6 · Limpieza',storage_path:'demo',estado:'aprobado',publicar_en:null,created_at:'2'},{id:'v6',cliente_id:'c1',titulo:'R7 · Sensibilidad',storage_path:'demo',estado:'aprobado',publicar_en:semanaIni(Date.now()).toISOString(),solo_semana:true,created_at:'2'},{id:'v1',cliente_id:'c1',titulo:'R1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'R2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
     comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
