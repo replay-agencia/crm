@@ -508,9 +508,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const PUBLICADOS = {reel:'Reels publicados',historia:'Historias publicadas',secuencia:'Secuencias de historias publicadas',publicacion:'Publicaciones publicadas',carrusel:'Carruseles publicados',anuncio:'Anuncios publicados',estrategia:'Estrategias hechas',otra:'Otras hechas'};
 const TIPOS = {reel:'Reel',historia:'Historia',secuencia:'Secuencia de historias',publicacion:'Publicación',carrusel:'Carrusel',anuncio:'Anuncio',estrategia:'Estrategia',otra:'Otra'};
-const REDES = ['Instagram','TikTok','YouTube','LinkedIn','Facebook','X','Web','Otra'];   // para los clientes
-const REDES_REPLAY = ['Instagram','YouTube','TikTok'];   // donde publica Replay (Marcos, 30/12: LinkedIn no)
-const redesDe = t => { const R=t.ambito==='agencia'?REDES_REPLAY:REDES; return t.red_social && !R.includes(t.red_social) ? [t.red_social,...R] : R; };
+const REDES = ['Instagram','YouTube','TikTok'];   // las únicas, para Replay y para los clientes (Marcos, 30/12)
+const redesDe = t => t.red_social && !REDES.includes(t.red_social) ? [...REDES,t.red_social] : REDES;
 const ESTADOS = {libre:'Libre',en_proceso:'En proceso',hecho:'Hecho'};
 const VESTADOS = {en_revision:'Para revisar',cambios:'Con cambios',aprobado:'Aprobado'};
 const NIVELES = [{n:1,nombre:'Arranque',min:0},{n:2,nombre:'Tracción',min:3000},{n:3,nombre:'Crecimiento',min:10000},{n:4,nombre:'Escala',min:30000},{n:5,nombre:'Élite',min:100000}];
@@ -828,14 +827,14 @@ function tareaHTML(t){
 function enlazarTareas(lista, recargar){
   $('#main').querySelectorAll('.task[data-id]').forEach(el=>el.onclick=e=>{ if(!e.target.closest('[data-ok]')) editarTarea(lista.find(t=>t.id===el.dataset.id), recargar); });
   $('#main').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{ const t=lista.find(x=>x.id===b.dataset.ok); cambiarEstado(t, t.estado==='hecho'?'libre':'hecho', recargar); });
-  $('#main').querySelectorAll('.add[data-semana]').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:el.dataset.ambito==='agencia'?'reel':'carrusel', red_social:'Instagram' }, recargar));
+  $('#main').querySelectorAll('.add[data-semana]').forEach(el=>el.onclick=()=>editarTarea({ ambito:el.dataset.ambito, cliente_id:el.dataset.cliente||null, semana:+el.dataset.semana, mes:mesISO(st.mes), estado:'libre', tipo:'reel', red_social:'Instagram' }, recargar));
 }
 function editarTarea(t, recargar){
   const nueva = !t.id;
   const opsEq = `<option value="">Nadie todavía</option>` + st.equipo.map(p=>`<option value="${p.id}" ${p.id===t.asignado?'selected':''}>${esc(p.nombre||p.email)}</option>`).join('');
   const mesT = t.mes ? new Date(t.mes+'T00:00') : st.mes;
-  // Historias: no van en el CRM (Marcos, 30/12). Reels de clientes: van en su tablero de Videos. Lo ya cargado se puede seguir editando.
-  const tipos = [...(t.ambito==='agencia'?['reel']:[]),'carrusel','publicacion','otra']; if(t.tipo && !tipos.includes(t.tipo)) tipos.push(t.tipo);   // sin anuncio ni estrategia: no se publican (Marcos, 30/12)
+  // Historias: no van en el CRM (Marcos, 30/12). Un reel de un cliente abre su guion y sigue en el tablero de Videos. Lo ya cargado se puede seguir editando.
+  const tipos = ['reel','carrusel','otra']; if(t.tipo && !tipos.includes(t.tipo)) tipos.push(t.tipo);   // solo estos tres (Marcos, 30/12)
   modal(`
     <h3>${nueva?'Añadir al calendario':'Editar'}</h3>
     <p class="small">${t.ambito==='agencia'?'Nuestra agencia':esc(st.clientes.find(c=>c.id===t.cliente_id)?.nombre||'')} · ${mesTxt(mesT)}</p>
@@ -850,15 +849,19 @@ function editarTarea(t, recargar){
     <details id="fMas" ${t.descripcion||t.publicar_en?'open':''} style="margin-top:16px"><summary class="small" style="cursor:pointer">Más datos (opcional)</summary>
       <div id="fDia"><label>Día y hora en que sale</label><input id="fP" type="datetime-local" value="${paraCampo(t.publicar_en)}"></div>
       <label>Notas</label><textarea id="fD" rows="4">${esc(t.descripcion||'')}</textarea></details>
+    <p class="small hide" id="fAv" style="margin:16px 0 0">Ahora escribes el guion y se lo envías al cliente para que lo grabe.</p>
     <div class="acts">
       <div>${nueva?'':'<button class="btn danger" id="fDel">Borrar</button>'}</div>
       <div class="row"><button class="btn ghost" id="fX">Cancelar</button><button class="btn" id="fOk">Guardar</button></div>
     </div>`, (ov, cerrar)=>{
       const g=s=>ov.querySelector(s);
       g('#fX').onclick=cerrar;
-      const plan=()=>esPlan({ tipo:g('#fTi').value, ambito:t.ambito }), porTipo=()=>{ const p=plan();
+      // Reel nuevo de un cliente: no es una tarea, es un guion. Se sigue en su pantalla, con lo que ya se eligió acá.
+      const guion=()=>nueva && !!t.cliente_id && g('#fTi').value==='reel';
+      const plan=()=>guion() || esPlan({ tipo:g('#fTi').value, ambito:t.ambito }), porTipo=()=>{ const p=plan(), q=guion();
+        g('#fMas').classList.toggle('hide',q); g('#fAv').classList.toggle('hide',!q); g('#fOk').textContent=q?'Escribir el guion':'Guardar';
         g('#fDia').classList.toggle('hide',!p); ov.querySelectorAll('.deTarea').forEach(x=>x.classList.toggle('hide',p));
-        g('#fLt').textContent=p?'Título':'Qué hay que hacer'; g('#fT').placeholder=p?'Ej: 3 mitos del blanqueamiento':'Ej: Auditoría del perfil'; };
+        g('#fLt').textContent=q?'Gancho':p?'Título':'Qué hay que hacer'; g('#fT').placeholder=q?'Ej: ¿Hace cuánto que evitas ir al dentista?':p?'Ej: 3 mitos del blanqueamiento':'Ej: Auditoría del perfil'; };
       porTipo(); g('#fTi').onchange=()=>{ porTipo(); if(plan()&&!g('#fR').value) g('#fR').value='Instagram'; };
       // El día elegido manda sobre la semana
       const dia=()=>plan()&&g('#fP').value?new Date(g('#fP').value):null, semDe=d=>Math.min(5,Math.ceil(d.getDate()/7));
@@ -867,6 +870,13 @@ function editarTarea(t, recargar){
       g('#fA').onchange=e=>{ if(!e.target.value) g('#fE').value='libre'; else if(g('#fE').value==='libre') g('#fE').value='en_proceso'; };
       g('#fT').onkeydown=e=>{ if(e.key==='Enter') g('#fOk').click(); };
       g('#fOk').onclick=async()=>{
+        if(guion()){
+          g('#fOk').disabled=true;
+          try{ if(await leerGuiones(t.cliente_id)===null){ g('#fAv').textContent='Todavía no se pueden cargar guiones: falta activarlos en la base de datos.'; return; } }catch(e){ return err(e); }finally{ g('#fOk').disabled=false; }
+          const gancho=g('#fT').value.trim(), red=g('#fR').value, d=new Date(mesT.getFullYear(), mesT.getMonth(), Math.min((+g('#fS').value-1)*7+1, diasMes(mesT)), 12);
+          cerrar(); editarGuion(st.clientes.find(c=>c.id===t.cliente_id), { gancho, red, publicar_en:d.toISOString(), solo_semana:true }); if(gancho) sucio=true;
+          return;
+        }
         const fila={ ambito:t.ambito, cliente_id:t.cliente_id||null, mes:t.mes||mesISO(st.mes), titulo:g('#fT').value.trim(), descripcion:g('#fD').value.trim()||null,
           semana:+g('#fS').value, tipo:g('#fTi').value, red_social:g('#fR').value||null, estado:g('#fE').value, asignado:g('#fA').value||null };
         if(!fila.titulo) return toast(plan()?'Escribe el título':'Escribe qué hay que hacer');
@@ -1000,7 +1010,7 @@ async function vCalendario(){
   const de = (f,s) => semanaMezcla(tareas.filter(t=>t.semana===s && (f.ambito==='agencia'?t.ambito==='agencia':t.cliente_id===f.id)), f.id?X.filter(x=>x.cliente_id===f.id && semanaDe(x)===s):[]);
   pagina(`
     <div class="head">
-      <div><div class="crumb">General</div><h2 class="title">Calendario</h2><div class="sub">El contenido que sale cada semana. Los videos aparecen solos; los carruseles y publicaciones se añaden aquí.</div></div>
+      <div><div class="crumb">General</div><h2 class="title">Calendario</h2><div class="sub">El contenido que sale cada semana. Los videos aparecen solos; los reels y carruseles se añaden aquí.</div></div>
       <div class="row">
         <div class="seg"><button data-m="mes" class="${st.calModo==='mes'?'on':''}">Mes</button><button data-m="semana" class="${st.calModo==='semana'?'on':''}">Esta semana</button></div>
         ${selectorMes()}
@@ -1134,7 +1144,7 @@ async function tabCalendario(c){
   const recargar=()=>ir('clientes');
   $('#cBody').innerHTML = `
     <div class="head" style="margin-bottom:16px;align-items:center">
-      <div class="small">Los videos con semana aparecen solos. Añade aquí los carruseles y publicaciones del mes.</div>${selectorMes()}
+      <div class="small">Los videos con semana aparecen solos. Añade aquí los reels y carruseles del mes.</div>${selectorMes()}
     </div>
     ${semanasHTML(tareas, { ambito:'cliente', cliente_id:c.id }, X)}`;
   enlazarMes(recargar); enlazarTareas(tareas, recargar); enlazarContenido(X);
@@ -1468,7 +1478,7 @@ function editarGuion(c,g,v){
         <button type="button" class="btn ghost sm" id="gCop" style="margin-top:8px">Copiar descripción</button></div>
       <div class="card"><label>Cómo y dónde grabarlo</label><textarea id="gC" rows="5" maxlength="2000" placeholder="Ej: en el consultorio, de pie, celular en vertical">${esc(g.como_grabar||'')}</textarea>
         <label>Formato</label>${campoLista('gFo',FORMATOS,g.formato,'Otro',60)}
-        <div class="two"><div><label>Red</label>${campoLista('gR',REDES_VIDEO,nuevo?'Todas':g.red,'Otra',40)}</div>
+        <div class="two"><div><label>Red</label>${campoLista('gR',REDES_VIDEO,nuevo?g.red||'Todas':g.red,'Otra',40)}</div>
         <div><label>Palabra que comentan</label><input id="gP" maxlength="20" value="${esc(g.palabra||'')}" placeholder="Ej: BLANCO" ${v?'disabled':''}></div></div>
         ${campoFecha}<p class="small" style="margin-top:8px">Opcional: puedes elegir la semana ahora o cuando el video esté editado.</p>
         <div class="row" style="margin-top:18px"><button class="btn ${nuevo||g.estado==='borrador'?'ghost':''}" id="gOk">${nuevo||g.estado==='borrador'?'Guardar borrador':'Guardar cambios'}</button>
@@ -1648,10 +1658,10 @@ async function tabAcceso(c){
 async function vContenido(){
   const { data:todas } = await sb.from('tareas').select('*').eq('mes', mesISO(st.mes)).eq('ambito','agencia');
   const T=todas||[];
-  const porTipo = ['reel','carrusel','publicacion'].map(k=>({k, n:T.filter(t=>t.tipo===k).length, h:T.filter(t=>t.tipo===k&&t.estado==='hecho').length}));
+  const porTipo = ['reel','carrusel','publicacion'].map(k=>({k, n:T.filter(t=>t.tipo===k).length, h:T.filter(t=>t.tipo===k&&t.estado==='hecho').length})).filter(x=>x.k!=='publicacion'||x.n);
   pagina(`
     <div class="head"><div><div class="crumb">Nuestra agencia · solo equipo</div><h2 class="title">Contenido de redes</h2><div class="sub">Qué subimos a los perfiles de Replay, por semana. Las historias se programan aparte.</div></div>
-      <div class="seg" id="redes"><button data-r="" class="${!st.filtroRed?'on':''}">Todas</button>${REDES_REPLAY.map(r=>`<button data-r="${r}" class="${st.filtroRed===r?'on':''}">${r}</button>`).join('')}</div></div>
+      <div class="seg" id="redes"><button data-r="" class="${!st.filtroRed?'on':''}">Todas</button>${REDES.map(r=>`<button data-r="${r}" class="${st.filtroRed===r?'on':''}">${r}</button>`).join('')}</div></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:18px">
       ${porTipo.map(x=>`<div class="card kpi"><div class="v">${x.h}<small>/${x.n}</small></div><div class="l">${PUBLICADOS[x.k]||TIPOS[x.k]+' publicado'}</div><div class="bar"><i style="width:${pct(x.h,x.n)}%"></i></div></div>`).join('')}
     </div>
@@ -2054,10 +2064,10 @@ function demoClient(modo){
       ['c3',4,'Julia Sosa','+54 9 11 5555 0144','WhatsApp',null,null,'info_enviada',2,null,''],
     ].map(([c,d,n,ct,red,v,cont,e,s,mo,tr],i)=>({id:'l'+i,cliente_id:c,fecha:dia(d),nombre:n,contacto:ct,red,video_id:v,contenido:cont,etapa:e,seguimientos:s,monto:mo,extra:tr?{Tratamiento:tr}:{},origen:v?'automatico':'manual',notas:null,created_at:String(i)})),
     tareas:[
-      ['c1',s,'Carrusel · 3 mitos del blanqueamiento','carrusel','Instagram','libre',null],['c1',s,'Publicación · Horario de fiestas','publicacion','Instagram','libre',null],['c1',Math.max(1,s-1),'Publicación · Conoce al equipo','publicacion','Instagram','hecho','u2'],['c1',Math.max(1,s-1),'Carrusel · Cómo es la primera visita','carrusel','Instagram','hecho','u2'],
+      ['c1',s,'Carrusel · 3 mitos del blanqueamiento','carrusel','Instagram','libre',null],['c1',s,'Carrusel · Horario de fiestas','carrusel','Instagram','libre',null],['c1',Math.max(1,s-1),'Carrusel · Conoce al equipo','carrusel','Instagram','hecho','u2'],['c1',Math.max(1,s-1),'Carrusel · Cómo es la primera visita','carrusel','Instagram','hecho','u2'],
       ['c2',s,'Carrusel “3 errores al empezar”','carrusel','Instagram','hecho','u2'],['c2',s,'Mejorar el perfil','otra','Instagram','en_proceso','u1'],['c2',Math.min(5,s+1),'Email de bienvenida','otra',null,'libre',null],
       ['c3',Math.max(1,s-1),'Auditoría del perfil','otra','Instagram','hecho','u1'],['c3',s,'Carrusel · Rutina de 20 minutos','carrusel','Instagram','libre',null],
-      [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,Math.max(1,s-1),'Publicación: resultados del mes','publicacion','Instagram','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],
+      [null,s,'Reel caso de éxito Clínica Sol','reel','Instagram','en_proceso','u1'],[null,Math.max(1,s-1),'Carrusel · Resultados del mes','carrusel','Instagram','hecho','u2'],[null,Math.min(5,s+1),'TikTok tendencia','reel','TikTok','libre',null],
     ].map(([c,sem,t,tipo,red,e,a],i)=>({id:'t'+i,ambito:c?'cliente':'agencia',cliente_id:c,mes:m,semana:sem,titulo:t,tipo,red_social:red,estado:e,asignado:a,created_at:String(i)})),
     videos:[{id:'v4',cliente_id:'c1',titulo:'R0 · Primera visita',palabra:'VISITA',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()-5*864e5).toISOString(),publicado_en:new Date(Date.now()-5*864e5).toISOString(),created_at:'1'},{id:'v5',cliente_id:'c1',titulo:'R6 · Limpieza',storage_path:'demo',estado:'aprobado',publicar_en:null,created_at:'2'},{id:'v6',cliente_id:'c1',titulo:'R7 · Sensibilidad',storage_path:'demo',estado:'aprobado',publicar_en:semanaIni(Date.now()).toISOString(),solo_semana:true,created_at:'2'},{id:'v1',cliente_id:'c1',titulo:'R1 · Blanqueamiento',palabra:'BLANCO',storage_path:'demo',estado:'cambios',created_at:new Date().toISOString()},{id:'v2',cliente_id:'c1',titulo:'R2 · Ortodoncia invisible',palabra:'SONRISA',storage_path:'demo',estado:'en_revision',created_at:new Date().toISOString()},{id:'v3',cliente_id:'c2',titulo:'Lanzamiento · teaser',storage_path:'demo',estado:'aprobado',publicar_en:new Date(Date.now()+2*864e5).toISOString(),created_at:new Date().toISOString()}],
     comentarios:[{id:'k1',video_id:'v1',segundo:12.5,texto:'El subtítulo tapa la boca, súbelo un poco',autor:'k1',resuelto:false,created_at:'1'},{id:'k2',video_id:'v1',segundo:31,texto:'Quitar la música aquí',autor:'k1',resuelto:true,created_at:'2'}],
